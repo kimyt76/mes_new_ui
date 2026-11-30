@@ -624,14 +624,17 @@ import { ApiBase } from '@/api/apiBase'
 import { useAlertStore } from '@/stores/alert'
 import { addDays, todayKST } from '@/util/common'
 import { handleApiError } from '@/util/errorHandler'
-import { computed, inject, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, inject, nextTick, onMounted, reactive, ref, watch } from 'vue'
 
 const isBtn = ref(true)
 const loading = ref(true)
-const { vSuccess, vInfo, } = useAlertStore()
-const dialogRef = inject( 'dialogRef', null )
+const isInitialized = ref(false)
+
+const { vSuccess, vInfo } = useAlertStore()
+const dialogRef = inject('dialogRef', null)
+
 const form = reactive({
-    dailyDate: addDays(todayKST(), -1),
+    dailyDate: null,
     itemTypeCd: 'M2',
     typeCd: 'S',
     endYn: '',
@@ -657,53 +660,76 @@ const deleteUseIds = ref([])
 /* =========================================================
    화면 로딩
 ========================================================= */
+/* =========================================================
+   화면 초기화
+========================================================= */
 onMounted(async () => {
+    form.dailyId = dialogRef.value?.data?.dailyId ?? null
+    form.endYn = dialogRef.value?.data?.endYn ?? 'N'
+
+    if (form.endYn === 'Y') {
+        isBtn.value = false
+    }
+
+    // ID가 없는 경우에만 전일 날짜 설정
+    if (!form.dailyId) {
+        form.dailyDate = addDays(todayKST(), -1)
+    }
+
+    await searchList()
+
+    isInitialized.value = true
+})
+
+/* =========================================================
+   일일보고서 조회
+========================================================= */
+const searchList = async () => {
     loading.value = true
+
     try {
-        // 오버레이가 화면에 먼저 그려지도록 브라우저에 렌더링 기회를 줍니다.
+        // 로딩 화면 먼저 표시
         await nextTick()
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
-        form.dailyId = dialogRef.value?.data?.dailyId ?? null
-        form.endYn = dialogRef.value?.data?.endYn ?? 'N'
+        await new Promise(resolve => {
+            requestAnimationFrame(() => {
+                requestAnimationFrame(resolve)
+            })
+        })
 
-        if (form.endYn === 'Y') {
-            isBtn.value = false
-        }
-
-        // 기존 API 조회
         const params = {
             ...form
         }
 
         const res = await ApiBase.getM2DailyReportInfo(params)
-        //console.log( 'M2 일일보고서 정보', res )
+
         if (res.dailyReportInfo) {
-            Object.assign( form, res.dailyReportInfo )
+            Object.assign(form, res.dailyReportInfo)
         }
 
         if (!form.dailyDate) {
-             form.stdDate = addDays(todayKST(), -1)
+            form.dailyDate = addDays(todayKST(), -1)
         }
 
+        // 부자재 입고 내역
         inList.value = (res.inList || []).map(row => ({
             ...row,
             dailyDate: row.dailyDate || form.dailyDate,
         }))
+
+        // 부자재 반품 내역
         returnList.value = (res.returnList || []).map(row => ({
             ...row,
             dailyDate: row.dailyDate || form.dailyDate,
         }))
-       // console.log( 'M2 일일보고서 정보', res.discardList )
+
+        // 부자재 불량 및 폐기 내역
         discardList.value = (res.discardList || []).map(row => ({
             ...row,
             dailyDate: row.dailyDate || form.dailyDate,
         }))
 
-        /*
-         * 기존 DB에서 조회한 useList는
-         * 화면용 그룹 Key를 생성해준다.
-         */
+        // 제품별 부자재 사용량
         useList.value = initializeUseList(
             (res.useList || []).map(row => ({
                 ...row,
@@ -711,14 +737,30 @@ onMounted(async () => {
             }))
         )
 
+        // 이전 조회의 삭제 대상 초기화
+        deleteInIds.value = []
+        deleteReturnIds.value = []
+        deleteDiscardIds.value = []
+        deleteUseIds.value = []
+
     } catch (error) {
-        //console.error( '조회 중 오류 발생:', error )
         handleApiError(error)
+
     } finally {
-        // 조회 결과를 Vue DOM에 반영한 뒤 로딩을 종료합니다.
         await nextTick()
         loading.value = false
     }
+}
+
+/* =========================================================
+   조회일자 변경 시 자동 조회
+========================================================= */
+watch(() => form.dailyDate, async (newVal, oldVal) => {
+    if (!isInitialized.value) return
+    if (!newVal || newVal === oldVal) return
+    if (loading.value) return
+
+    await searchList()
 })
 
 /* =========================================================

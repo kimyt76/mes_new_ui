@@ -742,34 +742,37 @@
 <script setup>
 import { ApiBase } from '@/api/apiBase';
 import { useAlertStore } from '@/stores/alert';
-import { addDays, todayKST } from '@/util/common';
+import { addDays, isEmpty, todayKST } from '@/util/common';
 import { handleApiError } from '@/util/errorHandler';
-import { computed, inject, nextTick, onMounted, reactive, ref } from 'vue';
+import { computed, inject, nextTick, onMounted, reactive, ref, watch } from 'vue';
 
 const loading = ref(true)
 const isBtn = ref(true)
+const isInitialized = ref(false)
+
 const { vSuccess, vInfo } = useAlertStore()
 const dialogRef = inject('dialogRef', null)
+
 const form = reactive({
-    dailyDate: addDays(todayKST(), -1),
-    itemTypeCd : 'M1',
-    typeCd : 'I',
+    dailyDate: null,
+    itemTypeCd: 'M1',
+    typeCd: 'I',
     endYn: '',
-    dailyId:'',
+    dailyId: ''
 })
 
-onMounted(async () => {
+const inList = ref([])
+const returnList = ref([])
+const discardList = ref([])
+const prodList = ref([])
+const useList = ref([])
+const ospList = ref([])
+
+// 조회
+const searchList = async () => {
     loading.value = true
 
     try {
-        form.dailyId = dialogRef.value?.data?.dailyId ?? null
-        form.endYn = dialogRef.value?.data?.endYn ?? 'N'
-
-        if (form.endYn === 'Y') {
-            isBtn.value = false
-        }
-
-        // 로딩 화면이 먼저 표시될 수 있도록 브라우저 렌더링 기회 제공
         await nextTick()
 
         await new Promise(resolve => {
@@ -778,17 +781,14 @@ onMounted(async () => {
             })
         })
 
-        // 기존 API 조회
         const params = {
             ...form
         }
-        console.log('params', params)
+
         const res = await ApiBase.getM1DailyReportInfo(params)
 
         if (res.dailyReportInfo) {
             Object.assign(form, res.dailyReportInfo)
-        }else{
-            form.stdDate = addDays(todayKST(), -1)
         }
 
         // 기존 리스트 적용
@@ -799,7 +799,6 @@ onMounted(async () => {
         useList.value = res.useList || []
         ospList.value = res.ospList || []
 
-        // Vue DOM 업데이트 대기
         await nextTick()
 
     } catch (error) {
@@ -809,13 +808,36 @@ onMounted(async () => {
     } finally {
         loading.value = false
     }
+}
+
+// 최초 실행
+onMounted(async () => {
+    form.dailyId = dialogRef.value?.data?.dailyId ?? null
+    form.endYn = dialogRef.value?.data?.endYn ?? 'N'
+
+    if (form.endYn === 'Y') {
+        isBtn.value = false
+    }
+
+    // ID가 없는 경우에만 전일 날짜 설정
+    if (isEmpty(form.dailyId)) {
+        form.dailyDate = addDays(todayKST(), -1)
+    }
+
+    // 최초 조회
+    await searchList()
+
+    isInitialized.value = true
 })
-const inList = ref([])
-const returnList = ref([])
-const discardList = ref([])
-const prodList = ref([])
-const useList = ref([])
-const ospList = ref([])
+
+// 날짜 변경 시 자동 조회
+watch(() => form.dailyDate, async (newVal, oldVal) => {
+    if (!isInitialized.value) return
+    if (!newVal || newVal === oldVal) return
+    if (loading.value) return
+
+    await searchList()
+})
 
 const updateEndYn = async () =>{
     try{

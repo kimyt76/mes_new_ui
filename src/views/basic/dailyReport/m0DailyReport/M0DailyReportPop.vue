@@ -96,9 +96,9 @@
                         <div @paste.prevent="handlePaste($event, 'in', index, 'lotNo')">
                             <Textarea
                                 :modelValue="data.lotNo?.replace(/!!/g, '\n').replace(/\^/g, ' ') ?? ''"
-                                @update:modelValue="val => data.lotNo = val.replace(/\r?\n/g, '!!')"
-                                class="cell-input"
-                                rows="2"
+                                @update:modelValue="val => data.lotNo = (val ?? '').replace(/\r?\n/g, '!!')"
+                                class="cell-input lot-textarea"
+                                rows="1"
                                 autoResize
                                 style="width: 100%; resize: none;"
                             />
@@ -901,7 +901,7 @@ import { ApiBase } from '@/api/apiBase'
 import { useAlertStore } from '@/stores/alert'
 import { addDay, todayKST } from '@/util/common'
 import { handleApiError } from '@/util/errorHandler'
-import { computed, inject, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, inject, nextTick, onMounted, reactive, ref, watch } from 'vue'
 
 const loading = ref(true)
 const isBtn = ref(true)
@@ -938,31 +938,32 @@ const deleteShipmentIds = ref([])
 /* =========================================================
    화면 로딩
 ========================================================= */
-onMounted(async () => {
+const isInitialized = ref(false)
+
+const searchList = async (byDate = false) => {
+    if (isInitialized.value && loading.value) return
+
     loading.value = true
 
     try {
         await nextTick()
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-
-        form.dailyId = dialogRef.value?.data?.dailyId ?? null
-        form.endYn = dialogRef.value?.data?.endYn ?? 'N'
-
-        if (form.endYn === 'Y') {
-            isBtn.value = false
-        }
 
         const params = {
-            ...form
+            ...form,
+            ...(byDate ? { dailyId: null, endYn: 'N' } : {})
         }
+
         const res = await ApiBase.getM0DailyReportInfo(params)
-        //console.log( 'M0 일일보고서 정보', res )
 
         if (res.dailyReportInfo) {
-            Object.assign( form, res.dailyReportInfo )
-        }else{
-            form.dailyDate = addDay(todayKST(), -1)
+            Object.assign(form, res.dailyReportInfo)
+        } else {
+            form.dailyId = null
+            form.endYn = 'N'
+            form.dailyDate = params.dailyDate || addDay(todayKST(), -1)
         }
+
+        isBtn.value = form.endYn !== 'Y'
 
         inList.value = res.inList || []
         returnList.value = res.returnList || []
@@ -971,13 +972,35 @@ onMounted(async () => {
         shipmentList.value = res.shipmentList || []
         outList.value = res.outList || []
 
+        deleteInIds.value = []
+        deleteReturnIds.value = []
+        deleteDiscardIds.value = []
+        deleteOutIds.value = []
+        deleteOutExpenseIds.value = []
+        deleteShipmentIds.value = []
+
     } catch (error) {
-        //console.error( '조회 중 오류 발생:', error )
         handleApiError(error)
-    }finally{
+    } finally {
         loading.value = false
     }
+}
+
+onMounted(async () => {
+    form.dailyId = dialogRef.value?.data?.dailyId ?? null
+    form.endYn = dialogRef.value?.data?.endYn ?? 'N'
+    isBtn.value = form.endYn !== 'Y'
+
+    await searchList()
+    isInitialized.value = true
 })
+
+watch(() => form.dailyDate, (newVal, oldVal) => {
+    if (!isInitialized.value || loading.value) return
+    if (!newVal || newVal === oldVal) return
+
+    searchList(true)
+}, { flush: 'sync' })
 
 /* =========================================================
    종결
@@ -1843,6 +1866,21 @@ const reset = () => {
 .use-table :deep(.p-button.p-button-icon-only) {
     width: 25px;
     height: 25px;
+}
+
+/* LOT: single line by default, expand only when needed */
+:deep(.my-table .lot-textarea) {
+    width: 100%;
+    min-height: 26px;
+    padding: 2px 5px;
+    line-height: 22px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 12px;
+    display: block;
+    resize: none;
 }
 
 </style>

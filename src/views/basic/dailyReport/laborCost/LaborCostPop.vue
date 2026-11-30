@@ -2,20 +2,21 @@
     <div class="prod-page">
         <div v-if="loading" class="labor-loading-overlay">
             <i class="pi pi-spin pi-spinner labor-loading-spinner"></i>
-            <span>처리 중입니다...</span>
+            <span>조회 중입니다...</span>
         </div>
         <div class="title-area">
             <div class="page-title">인 건 비 현 황 ({{ areaName }})</div>
             <div class="title-search">
                 <FloatLabel variant="on">
                     <FloatLabel variant="on" class="ml-auto">
-                        <DatePicker v-model="form.dailyDate" showIcon />
+                        <DatePicker v-model="form.dailyDate" :disabled="loading" showIcon />
                         <label>일자</label>
                     </FloatLabel>
                 </FloatLabel>
                 <FloatLabel variant="on">
                     <Select
                         v-model="form.areaCd"
+                        :disabled="loading"
                         :options="areaCds"
                         optionLabel="codeNm"
                         optionValue="code"
@@ -26,6 +27,7 @@
                 <FloatLabel variant="on">
                     <Select
                         v-model="form.workTypeCd"
+                        :disabled="loading"
                         :options="workTypeCds"
                         optionLabel="codeNm"
                         optionValue="code"
@@ -205,7 +207,7 @@ import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
-import { computed, defineComponent, h, inject, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineComponent, h, inject, nextTick, onMounted, reactive, ref, watch } from 'vue'
 const dialogRef = inject('dialogRef', null)
 const selectedRowIndex = ref(0)
 const isBtn = ref(true)
@@ -465,29 +467,30 @@ const setSavedLaborCostLists = (res) => {
     )
 }
 
-onMounted(async () => {
+// Report lookup (initial ID lookup or date/area lookup)
+const searchList = async (byId = false) => {
+    if (isInitializing.value && !byId) return
+    if (!byId && (!form.dailyDate || !form.areaCd)) return
+
     loading.value = true
     try {
-        form.dailyId = dialogRef?.value?.data?.dailyId ?? null
-        form.endYn = dialogRef?.value?.data?.endYn ?? 'N'
-
-        areaCds.value = await ApiCommon.getCodeList('area')
-
-        const laborRateRes = await ApiBase.getLaborCostList()
-        laborCostRateList.value = Array.isArray(laborRateRes)
-            ? laborRateRes
-            : laborRateRes?.laborCostList || []
-
         const params = {
-            ...form
+            ...form,
+            dailyId: byId ? form.dailyId : null,
+            endYn: byId ? form.endYn : 'N'
         }
+        const res = await ApiBase.getLaborCostInfo(params)
 
-        const res = await ApiBase.getLaborCostInfo(form)
-
+        form.dailyId = params.dailyId
+        form.endYn = params.endYn
         if (res?.dailyReportInfo) {
             Object.assign(form, res.dailyReportInfo)
         }
         isBtn.value = form.endYn !== 'Y'
+
+        Object.values(deleteIdMap).forEach(ids => { ids.value = [] })
+        savedLaborCostList.value = []
+        selectedRowIndex.value = 0
 
         if (!form.dailyId) {
             setNewLaborCostLists(res || {})
@@ -496,32 +499,67 @@ onMounted(async () => {
         }
         sortAndReorderAllLists()
     } catch (error) {
+        // Do not allow old rows to be saved under a new search condition.
+        Object.values(listMap).forEach(list => { list.value = [] })
+        Object.values(deleteIdMap).forEach(ids => { ids.value = [] })
+        savedLaborCostList.value = []
+        form.dailyId = null
+        isBtn.value = false
+        handleApiError(error)
+    } finally {
+        await nextTick()
+        loading.value = false
+    }
+}
+
+onMounted(async () => {
+    loading.value = true
+    try {
+        form.dailyId = dialogRef?.value?.data?.dailyId ?? null
+        form.endYn = dialogRef?.value?.data?.endYn ?? 'N'
+        if (!form.dailyId) {
+            form.dailyDate = addDay(todayKST(), -1)
+        }
+
+        areaCds.value = await ApiCommon.getCodeList('area')
+        const laborRateRes = await ApiBase.getLaborCostList()
+        laborCostRateList.value = Array.isArray(laborRateRes)
+            ? laborRateRes
+            : laborRateRes?.laborCostList || []
+
+        await searchList(true)
+    } catch (error) {
         handleApiError(error)
     } finally {
         isInitializing.value = false
         loading.value = false
     }
 })
+
+// Keep the factory title in sync with the selected factory.
 watch(
     [() => form.areaCd, areaCds],
-    ([areaCd], [oldAreaCd]) => {
+    ([areaCd]) => {
         const area = areaCds.value.find(item => item.code === areaCd)
         areaName.value = area?.codeNm ?? ''
-
-        if (isInitializing.value) return
-
-        if (areaCd !== oldAreaCd) {
-            resetAllLists()
-        }
     },
     { immediate: true }
 )
+
+watch(
+    [() => form.dailyDate, () => form.areaCd],
+    async ([dailyDate, areaCd]) => {
+        if (isInitializing.value || loading.value) return
+        if (!dailyDate || !areaCd) return
+        await searchList()
+    }
+)
+
 watch(
     () => form.workTypeCd,
     (newWorkTypeCd, oldWorkTypeCd) => {
-        if (isInitializing.value) return
+        if (isInitializing.value || loading.value) return
         if (newWorkTypeCd === oldWorkTypeCd) return
-
         resetAllLists()
     }
 )
