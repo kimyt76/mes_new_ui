@@ -29,35 +29,11 @@
             :afterSelection="onAfterSelection"
         />
     </div>
-
     <div class="flex justify-end gap-2 mt-2">
-        <Button
-            v-if="isBtn"
-            label="저장"
-            severity="success"
-           :disabled="writeYn !== 'Y'" @click="saveGuard(saveInfo)"
-        />
-
-        <Button
-            v-if="isBtn"
-            label="재고초기화"
-            severity="danger"
-            @click="stockInit"
-        />
-
-        <Button
-            v-if="isBtn"
-            label="실사재고삭제"
-            severity="danger"
-            :disabled="writeYn !== 'Y'" @click="saveGuard(deleteRealStock)"
-        />
-
-        <Button
-            label="닫기"
-            outlined
-            class="ml-2"
-            @click="closeDialog"
-        />
+        <Button v-if="isBtn" label="저장" severity="success" :disabled="writeYn !== 'Y'" @click="saveGuard(saveInfo)" />
+        <Button v-if="isBtn" label="재고초기화" severity="danger" @click="stockInit" />
+        <Button label="실사재고삭제" severity="danger" :disabled="writeYn !== 'Y'" @click="saveGuard(deleteRealStock)" />
+        <Button label="닫기" outlined class="ml-2" @click="closeDialog" />
     </div>
 </template>
 ``
@@ -65,6 +41,7 @@
 import { ApiStock } from '@/api/apiStock'
 import BaseHotTable from '@/components/BaseHotTable.vue'
 import { useAlertStore } from '@/stores/alert'
+import { isEmpty } from '@/util/common.js'
 import { handleApiError } from '@/util/errorHandler.js'
 import { useDialog } from 'primevue'
 import { useConfirm } from 'primevue/useconfirm'
@@ -357,6 +334,8 @@ const saveInfo = async () => {
 // 실사재고 전체 삭제
 const deleteRealStock = () => {
 
+    if ( isEmpty(realStockMstId.value)) return vWarning('삭제할 실사재고가 없습니다.')
+
     confirm.require({
         header: '실사재고 삭제 확인',
         message: '실사재고 삭제하시겠습니까? 삭제 후 복구가 불가능합니다.',
@@ -367,9 +346,7 @@ const deleteRealStock = () => {
 
         accept: async () => {
             try {
-                await ApiStock.deleteRealStock(
-                    realStockMstId.value
-                )
+                await ApiStock.deleteRealStock(realStockMstId.value)
 
                 vSuccess('실사재고가 삭제되었습니다.')
                 closeDialog()
