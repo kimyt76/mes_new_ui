@@ -200,6 +200,7 @@
 <script setup>
 import { ApiBase } from '@/api/apiBase'
 import { ApiCommon } from '@/api/apiCommon'
+import { useAlertStore } from '@/stores/alert'
 import { addDay, todayKST } from '@/util/common'
 import { handleApiError } from '@/util/errorHandler'
 import Button from 'primevue/button'
@@ -208,6 +209,8 @@ import DataTable from 'primevue/datatable'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import { computed, defineComponent, h, inject, nextTick, onMounted, reactive, ref, watch } from 'vue'
+
+const {vSuccess ,vWarning, vInfo} = useAlertStore()
 const dialogRef = inject('dialogRef', null)
 const selectedRowIndex = ref(0)
 const isBtn = ref(true)
