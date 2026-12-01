@@ -168,8 +168,7 @@ const updateEndYn = async (row) =>{
 
 const srhList = async () => {
     const params = {
-        strDate: form.strDate,
-        endDate: form.endDate,
+        ...form
     }
     m1DailyReportList.value = await ApiBase.getM1DailyReportList(params)
 }
