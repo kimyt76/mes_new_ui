@@ -719,65 +719,62 @@ const downloadLaborCost = async () => {
 const closeDialog = () => {
     dialogRef?.value?.close()
 }
-// 붙여넣기 매핑 컬럼 (lotNo부터 womDCnt까지 총 10개 항목)
+// 기존 전체 붙여넣기 10개 컬럼 + 개별 입력 가능한 컬럼
 const pasteColumns = [
-    'lotNo',
-    'customerName',
-    'itemName',
-    'prodType',
-    'prodQty',
-    'workTime',
-    'manFCnt',
-    'manDCnt',
-    'womFCnt',
-    'womDCnt',
+    'lotNo', 'customerName', 'itemName', 'prodType', 'prodQty',
+    'workTime', 'manFCnt', 'manDCnt', 'womFCnt', 'womDCnt',
+    'manFCost', 'manDCost', 'womFCost', 'womDCost',
+    'laborCostTotal', 'etc',
 ]
-/*
- * 클립보드 붙여넣기 이벤트 핸들러
- */
-const handlePaste = (event, targetListRef, procCd) => {
-    if (!isBtn.value) return
-    const clipboardText = event.clipboardData?.getData('text')
-    if (!clipboardText) return
+const numericFields = new Set(pasteColumns.slice(4, 14))
+const rateFields = new Set(pasteColumns.slice(10, 14))
+
+const handlePaste = (event, list, procCd, startRow = 0, startField = 'lotNo') => {
+    if (!isBtn.value || loading.value) return
+    const text = event.clipboardData?.getData('text/plain')
+    if (text == null || text === '') return
     event.preventDefault()
-    const rows = clipboardText
-        .replace(/\r/g, '')
-        .split('\n')
-        .filter(row => row.trim() !== '')
-        .map(row => row.split('\t'))
-    if (rows.length === 0) return
-    let startIdx = selectedRowIndex.value
-    if (startIdx < 0) startIdx = 0
-    rows.forEach((excelRow, rowOffset) => {
-        const targetIdx = startIdx + rowOffset
-        // 행이 없으면 자동 확장
-        if (!targetListRef.value[targetIdx]) {
-            targetListRef.value.push(createLaborCostRow(procCd))
-        }
-        const currentRow = targetListRef.value[targetIdx]
-        excelRow.forEach((val, colIdx) => {
-            const field = pasteColumns[colIdx]
-            if (field) {
-                const trimmed = val.trim()
-                const numFields = [
-                    'prodQty',
-                    'workTime',
-                    'manFCnt',
-                    'manDCnt',
-                    'womFCnt',
-                    'womDCnt',
-                ]
-                if (numFields.includes(field)) {
-                    currentRow[field] = Number(trimmed.replace(/,/g, '')) || 0
-                } else {
-                    currentRow[field] = trimmed
+    event.stopPropagation()
+
+    const rows = text.replace(/\r\n?/g, '\n').replace(/\n$/, '')
+        .split('\n').map(line => line.split('\t'))
+    const startCol = pasteColumns.indexOf(startField)
+    if (startCol < 0 || startField === 'laborCostTotal') return
+    startRow = Math.min(Math.max(0, startRow), list.length)
+
+    // Validate before changing any rows.
+    const changes = []
+    for (let r = 0; r < rows.length; r++) {
+        for (let c = 0; c < rows[r].length; c++) {
+            const field = pasteColumns[startCol + c]
+            if (!field || field === 'laborCostTotal') continue
+            const raw = rows[r][c].trim()
+            let value = raw
+            if (numericFields.has(field)) {
+                value = Number(raw.replace(/,/g, ''))
+                if (!Number.isFinite(value) || value < 0) {
+                    vWarning('숫자 항목에 올바른 값을 입력해주세요.')
+                    return
                 }
+                const fraction = ['prodQty', 'workTime'].includes(field) ? 2 : 0
+                value = Number(value.toFixed(fraction))
             }
-        })
-        // 인원/시간 데이터가 입력되면 비용 자동 재계산
-        applyLaborCost(currentRow)
+            changes.push({ index: startRow + r, field, value })
+        }
+    }
+    const affected = new Set()
+    changes.forEach(({ index, field, value }) => {
+        while (list.length <= index) list.push(createLaborCostRow(procCd))
+        list[index][field] = value
+        affected.add(index)
     })
-    reorderList(targetListRef.value)
+    affected.forEach(index => {
+        // Preserve the existing rate policy; explicit rate-only paste behaves like manual entry.
+        if (changes.some(change => change.index === index && !rateFields.has(change.field))) {
+            applyLaborCost(list[index])
+        }
+    })
+    reorderList(list)
 }
 const LaborCostTable = defineComponent({
     name: 'LaborCostTable',
@@ -801,8 +798,28 @@ const LaborCostTable = defineComponent({
     },
     emits: ['remove'],
     setup(props, { emit }) {
+        const activeRow = ref(0)
+        const activeField = ref('lotNo')
+        const selectCell = (row, field) => {
+            activeRow.value = Math.max(0, props.list.indexOf(row))
+            activeField.value = field
+        }
+        const pasteAt = (event, row, field) => {
+            event.stopPropagation()
+            if (props.readonly || loading.value || field === 'laborCostTotal') {
+                event.preventDefault()
+                return
+            }
+            selectCell(row, field)
+            handlePaste(event, props.list, props.procCd, activeRow.value, field)
+        }
+        const cellEvents = (row, field) => ({
+            onFocusin: () => selectCell(row, field),
+            onPasteCapture: event => pasteAt(event, row, field),
+        })
         const inputText = (row, field, extraClass = '') =>
             h(InputText, {
+                ...cellEvents(row, field),
                 modelValue: row[field],
                 'onUpdate:modelValue': value => {
                     row[field] = value
@@ -819,6 +836,7 @@ const LaborCostTable = defineComponent({
             } = {}
         ) =>
             h(InputNumber, {
+                ...cellEvents(row, field),
                 modelValue: row[field],
                 'onUpdate:modelValue': value => {
                     if (!readonly && !props.readonly) {
@@ -881,16 +899,16 @@ const LaborCostTable = defineComponent({
                     scrollHeight: '250px',
                     tableStyle: 'min-width: 1400px; table-layout: fixed;',
 
+                    tabindex: 0,
                     onRowClick: (event) => {
-                        selectedRowIndex.value = event.index
+                        activeRow.value = event.index
                     },
-
-                    onPaste: (e) =>
-                        handlePaste(
-                            e,
-                            ref(props.list),
-                            props.procCd
-                        ),
+                    onPaste: (event) => {
+                        if (props.readonly || loading.value) return
+                        handlePaste(event, props.list, props.procCd,
+                            props.list.length ? activeRow.value : 0,
+                            props.list.length ? activeField.value : 'lotNo')
+                    },
                 },
                 {
                     default: () => [
@@ -913,6 +931,7 @@ const LaborCostTable = defineComponent({
                                 h(
                                     InputNumber,
                                     {
+                                        ...cellEvents(data, 'laborCostTotal'),
                                         modelValue: calculateAmount(data),
                                         readonly: true,
                                         mode: 'decimal',
