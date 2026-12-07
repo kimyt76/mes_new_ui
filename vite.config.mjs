@@ -9,7 +9,7 @@ import { defineConfig } from 'vite';
 export default defineConfig({
     optimizeDeps: {
         noDiscovery: true,
-        include: ['handsontable', '@handsontable/vue3'],
+        include: ['handsontable', '@handsontable/vue3','xlsx-js-style','exceljs'],
     },
     build: {
         outDir: 'dist/mes', // 빌드 결과물이 저장될 폴더
