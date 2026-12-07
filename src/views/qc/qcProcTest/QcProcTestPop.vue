@@ -48,9 +48,9 @@
                     <Tab value="QRC004">충전작업</Tab>
                     <Tab value="QRC005">포장작업</Tab>
                     <!-- 중량검사 1X15 -->
-                    <Tab v-if="qcType === 'B' || qcType === 'C'"value="WE115" >중량검사</Tab>
+                    <Tab v-if="qcType === 'B' || qcType === 'C'" value="WE115" >중량검사</Tab>
                     <!-- 중량검사 6X13 -->
-                    <Tab v-if="qcType === 'D'"value="WE613">중량검사</Tab>
+                    <Tab v-if="qcType === 'D'" value="WE613">중량검사</Tab>
                     <!-- 중량검사 6X16 -->
                     <Tab v-if="qcType === 'A'" value="WE616">중량검사</Tab>
                     <!-- 겔수량검사 -->
@@ -381,27 +381,53 @@
                         <div class="flex items-center gap-2 mb-2">
                             <span class="text-red-500">* 항목 기입 후, 반드시 저장을 누르세요</span>
                             <Button
+                                label="라인설정"
+                                icon="pi pi-save"
+                                class="bg-blue-500 text-white hover:bg-blue-600 ml-2"
+                                @click="linePop"
+                            />
+                            <Button
                                 label="중량검사 저장"
                                 icon="pi pi-save"
                                 class="bg-blue-500 text-white hover:bg-blue-600 ml-2"
-
                                 :disabled="writeYn !== 'Y'" @click="saveGuard(saveInfo)"
                             />
                         </div>
-                        <table>
+                        <table class="qc-line-table">
+                            <colgroup>
+                                <col style="width: 115px" />
+                                <col v-for="n in 6" :key="n" />
+                                <col style="width: 190px" />
+                            </colgroup>
                             <tbody>
                                 <tr>
                                     <th class="cellBorder cellHeader">검사시간</th>
-                                    <th class="cellBorder cellHeader">중량</th>
+                                    <th v-for="orderDist in 6" :key="orderDist" class="cellBorder cellHeader">
+                                        {{ getLineName(orderDist) }}
+                                    </th>
                                     <th class="cellBorder cellHeader">점검결과</th>
                                 </tr>
-                                <tr
-                                    v-for="(item, index) in detailList" :key="item.orderDist" >
+                                <tr v-for="(item, index) in detailList" :key="item.orderDist">
                                     <td class="cellBorder">
                                         <input type="time" v-model="item.testTime" class="w-full" />
                                     </td>
                                     <td class="cellBorder">
                                         <InputNumber v-model="item.line1" :minFractionDigits="0" :maxFractionDigits="6"  class="w-full" />
+                                    </td>
+                                    <td class="cellBorder">
+                                        <InputNumber v-model="item.line2" :minFractionDigits="0" :maxFractionDigits="6"  class="w-full" />
+                                    </td>
+                                    <td class="cellBorder">
+                                        <InputNumber v-model="item.line3" :minFractionDigits="0" :maxFractionDigits="6"  class="w-full" />
+                                    </td>
+                                    <td class="cellBorder">
+                                        <InputNumber v-model="item.line4" :minFractionDigits="0" :maxFractionDigits="6"  class="w-full" />
+                                    </td>
+                                    <td class="cellBorder">
+                                        <InputNumber v-model="item.line5" :minFractionDigits="0" :maxFractionDigits="6"  class="w-full" />
+                                    </td>
+                                    <td class="cellBorder">
+                                        <InputNumber v-model="item.line6" :minFractionDigits="0" :maxFractionDigits="6" class="w-full" />
                                     </td>
                                     <td class="cellBorder">
                                         <div class="flex justify-center gap-4">
@@ -445,15 +471,19 @@
                                 label="중량검사 저장"
                                 icon="pi pi-save"
                                 class="bg-blue-500 text-white hover:bg-blue-600 ml-2"
-
                                 :disabled="writeYn !== 'Y'" @click="saveGuard(saveInfo)"
                             />
                         </div>
-                        <table>
+                        <table class="qc-line-table">
+                            <colgroup>
+                                <col style="width: 115px" />
+                                <col v-for="n in 6" :key="n" />
+                                <col style="width: 190px" />
+                            </colgroup>
                             <tbody>
                                 <tr>
                                     <th class="cellBorder cellHeader">검사시간</th>
-                                    <th v-for="orderDist in 5" :key="orderDist" class="cellBorder cellHeader">
+                                    <th v-for="orderDist in 6" :key="orderDist" class="cellBorder cellHeader">
                                         {{ getLineName(orderDist) }}
                                     </th>
                                     <th class="cellBorder cellHeader">점검결과</th>
@@ -478,24 +508,27 @@
                                         <InputNumber v-model="item.line5" :minFractionDigits="0" :maxFractionDigits="6"  class="w-full" />
                                     </td>
                                     <td class="cellBorder">
+                                        <InputNumber v-model="item.line6" :minFractionDigits="0" :maxFractionDigits="6" class="w-full" />
+                                    </td>
+                                    <td class="cellBorder">
                                         <div class="flex justify-center gap-4">
                                             <div class="flex items-center gap-1">
                                                 <RadioButton
                                                     v-model="item.passYn"
-                                                    :inputId="`we613-good-${index}`"
-                                                    :name="`we613-result-${index}`"
+                                                    :inputId="`we616-good-${index}`"
+                                                    :name="`we616-result-${index}`"
                                                     value="Y"
                                                 />
-                                                <label :for="`we613-good-${index}`">적합</label>
+                                                <label :for="`we616-good-${index}`">적합</label>
                                             </div>
                                             <div class="flex items-center gap-1">
                                                 <RadioButton
                                                     v-model="item.passYn"
-                                                    :inputId="`we613-bad-${index}`"
-                                                    :name="`we613-result-${index}`"
+                                                    :inputId="`we616-bad-${index}`"
+                                                    :name="`we616-result-${index}`"
                                                     value="N"
                                                 />
-                                                <label :for="`we613-bad-${index}`">부적합</label>
+                                                <label :for="`we616-bad-${index}`">부적합</label>
                                             </div>
                                         </div>
                                     </td>
@@ -513,7 +546,6 @@
                                 label="겔수량검사 저장"
                                 icon="pi pi-save"
                                 class="bg-blue-500 text-white hover:bg-blue-600 ml-2"
-
                                 :disabled="writeYn !== 'Y'" @click="saveGuard(saveInfo)"
                             />
                         </div>
@@ -574,11 +606,15 @@
                                 label="캡핑세기 저장"
                                 icon="pi pi-save"
                                 class="bg-blue-500 text-white hover:bg-blue-600 ml-2"
-
                                 :disabled="writeYn !== 'Y'" @click="saveGuard(saveInfo)"
                             />
                         </div>
-                        <table>
+                        <table class="qc-line-table">
+                            <colgroup>
+                                <col style="width: 115px" />
+                                <col v-for="n in 5" :key="n" />
+                                <col style="width: 190px" />
+                            </colgroup>
                             <tbody>
                                 <tr>
                                     <th class="cellBorder cellHeader">검사시간</th>
@@ -649,11 +685,15 @@
                                 label="중량검사(에센스) 저장"
                                 icon="pi pi-save"
                                 class="bg-blue-500 text-white hover:bg-blue-600 ml-2"
-
                                 :disabled="writeYn !== 'Y'" @click="saveGuard(saveInfo)"
                             />
                         </div>
-                        <table>
+                        <table class="qc-line-table">
+                            <colgroup>
+                                <col style="width: 115px" />
+                                <col v-for="n in 5" :key="n" />
+                                <col style="width: 190px" />
+                            </colgroup>
                             <tbody>
                                 <tr>
                                     <th class="cellBorder cellHeader">검사시간</th>
@@ -733,19 +773,33 @@ import QcProcTesteLinePop from './QcProcTesteLinePop.vue'
 const { vSuccess, vError, vInfo, vWarning} = useAlertStore()
 const dialog = useDialog()
 const linePop = () =>{
+    const testType = activeTab.value
     dialog.open(QcProcTesteLinePop, {
         props:{
             header: '라인설정',
-            madal: true,
+            modal: true,
             draggable: false,
         },
         data: {
             qcProcTestMstId : form.qcProcTestMstId,
-            testType : activeTab.value
+            testType : testType
         },
-        onClose: (event) => {
-            if (event) {
-
+        onClose: async () => {
+            // Refresh line names only; preserve unsaved inspection values.
+            try {
+                const res = await ApiQc.getQcProcTestTabInfo({
+                    qcProcTestMstId: form.qcProcTestMstId,
+                    testType,
+                    batchStatus: form.batchStatus,
+                    workBatchId: form.workBatchId,
+                    workProcId: form.workProcId,
+                    procCd: form.procCd
+                })
+                if (activeTab.value === testType) {
+                    lineList.value = res?.lineList ?? []
+                }
+            } catch (error) {
+                vWarning('라인정보 조회 중 오류가 발생했습니다.')
             }
         }
     })
@@ -811,11 +865,14 @@ const methodTestList = ref([])
 /* =========================================================
  * Detail 리스트 기본값 생성
  * ========================================================= */
-const createDefaultDetailList = () => {
-    return Array.from({ length: 15 },
+const detailRowCounts = { WE613: 13, WE616: 16 }
+const createDefaultDetailList = (testType = '', savedList = []) => {
+    const count = Math.max(detailRowCounts[testType] ?? 15,
+        ...savedList.map(item => Number(item.orderDist) || 0))
+    return Array.from({ length: count },
         (_, index) => ({
             qcProcTestDetailId: null,
-            testType: '',
+            testType,
             testTime: '',
             line1: 0,
             line2: 0,
@@ -850,9 +907,11 @@ const detailList = ref(
 
 const lineList = ref([])
 const getLineName = (orderDist) => {
-    const line = lineList.value.find(
-        item => Number(item.orderDist) === Number(orderDist)
-    )
+    const lines = lineList.value ?? []
+    const hasOrder = lines.some(item => item.orderDist != null)
+    const line = hasOrder
+        ? lines.find(item => Number(item.orderDist) === Number(orderDist))
+        : lines[orderDist - 1]
 
     return line?.lineName || '()라인'
 }
@@ -887,15 +946,15 @@ const resetSampleInfo = () => {
  * ========================================================= */
 const totQty = computed(() => {
     return (
-        (sampleInfo.qty1 || 0) +
-        (sampleInfo.qty2 || 0) +
-        (sampleInfo.qty3 || 0) +
-        (sampleInfo.qty4 || 0) +
-        (sampleInfo.qty5 || 0) +
-        (sampleInfo.qty6 || 0) +
-        (sampleInfo.qty7 || 0) +
-        (sampleInfo.qty8 || 0) +
-        (sampleInfo.qty9 || 0)
+        (Number(sampleInfo.qty1) || 0) +
+        (Number(sampleInfo.qty2) || 0) +
+        (Number(sampleInfo.qty3) || 0) +
+        (Number(sampleInfo.qty4) || 0) +
+        (Number(sampleInfo.qty5) || 0) +
+        (Number(sampleInfo.qty6) || 0) +
+        (Number(sampleInfo.qty7) || 0) +
+        (Number(sampleInfo.qty8) || 0) +
+        (Number(sampleInfo.qty9) || 0)
     ).toFixed(1)
 })
 
@@ -993,7 +1052,9 @@ watch(activeTab, async (newValue) => {
 /* =========================================================
  * 탭 데이터 조회
  * ========================================================= */
+let tabRequestId = 0
 const loadTabData = async (qcProcTestMstId, testType) => {
+    const requestId = ++tabRequestId
     try {
         const params = {
             qcProcTestMstId: qcProcTestMstId,
@@ -1005,6 +1066,7 @@ const loadTabData = async (qcProcTestMstId, testType) => {
         }
 
         const res = await ApiQc.getQcProcTestTabInfo(params)
+        if (requestId !== tabRequestId) return
         console.log('Tab data loaded:',res)
         /* =============================================
          * Master
@@ -1041,8 +1103,8 @@ const loadTabData = async (qcProcTestMstId, testType) => {
          * ============================================= */
         if (detailTypes.includes(testType)) {
             // 항상 기본 15개 생성
-            const defaultList = createDefaultDetailList()
             const savedList = res?.detailList || []
+            const defaultList = createDefaultDetailList(testType, savedList)
             detailList.value = defaultList.map(defaultItem => {
                 // orderDist 기준으로 저장 데이터 찾기
                 const savedItem = savedList.find(
@@ -1070,6 +1132,7 @@ const loadTabData = async (qcProcTestMstId, testType) => {
                     line3: savedItem.line3 ?? 0,
                     line4: savedItem.line4 ?? 0,
                     line5: savedItem.line5 ?? 0,
+                    line6: savedItem.line6 ?? 0,
                     passYn: savedItem.passYn ?? '',
                     orderDist: savedItem.orderDist ?? defaultItem.orderDist
                 }
@@ -1078,13 +1141,14 @@ const loadTabData = async (qcProcTestMstId, testType) => {
             /* =============================================
             * line
             * ============================================= */
-            lineList.value = res.lineList
+            lineList.value = res?.lineList ?? []
 
 
             return
         }
 
     } catch (error) {
+        if (requestId !== tabRequestId) return
         console.error('Error loading tab data:', error )
         /*
          * 조회 실패 시에도
@@ -1094,7 +1158,8 @@ const loadTabData = async (qcProcTestMstId, testType) => {
             methodTestList.value = []
         }
         if (detailTypes.includes(testType)) {
-            detailList.value = createDefaultDetailList()
+            detailList.value = createDefaultDetailList(testType)
+            lineList.value = []
         }
     }
 }
@@ -1173,5 +1238,32 @@ td .custom-cell {
 .tab-active {
     background: #2f6fff;
     color: white;
+}
+/* Multi-line inspection table */
+.qc-line-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+.qc-line-table .cellBorder,
+.qc-line-table .cellHeader {
+    width: auto;
+    padding: 3px;
+}
+.qc-line-table :deep(.p-inputnumber),
+.qc-line-table :deep(.p-inputnumber-input),
+.qc-line-table input[type="time"] {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+.qc-line-table td:last-child > div {
+    gap: 12px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+}
+.qc-line-table td:last-child label {
+    white-space: nowrap;
+    word-break: keep-all;
 }
 </style>
