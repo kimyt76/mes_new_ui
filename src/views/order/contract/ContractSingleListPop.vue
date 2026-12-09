@@ -123,7 +123,8 @@ const form = reactive({
     itemCd: '',
     itemName: '',
     managerName: '',
-    clientName: ''
+    clientName: '',
+    statusType: 'ING',
 })
 
 
