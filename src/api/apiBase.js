@@ -241,13 +241,9 @@ getDailyMgmtList: async(params) =>{
     }
   },
 
-  getDailyMgmtInfo: async (id) => {
+  getDailyMgmtInfo: async (params) => {
     try {
-            const res = await API_URL.get('/dailyReport/getDailyMgmtInfo', {
-            params: {
-                dailyId: id ?? null
-                }
-            })
+        const res = await API_URL.post('/dailyReport/getDailyMgmtInfo',params)
         return res.data
     } catch (err) {
         throw err.response
