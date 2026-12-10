@@ -126,11 +126,11 @@
                         <span>합계</span>
                         <span>
                             수량:
-                            {{ formatNumber(inTotalQty) }}
+                            {{ formatNumber(inTotalQty) }} kg
                         </span>
                         <span>
                             금액:
-                            {{ formatNumber(inTotalAmount) }}
+                            {{ formatNumber(inTotalAmount) }} 원
                         </span>
                     </div>
                 </template>
@@ -190,6 +190,7 @@
                     <template #body="{ data }">
                         <InputNumber
                             v-model="data.qty"
+                            :minFractionDigits="0"
                             :maxFractionDigits="3"
                             class="cell-number"
                             inputClass="text-right"
@@ -244,11 +245,11 @@
                         <span>합계 : </span>
                         <span>
                             수량:
-                            {{ formatNumber(returnTotalQty) }}
+                            {{ formatNumber(returnTotalQty) }} kg
                         </span>
                         <span>
                             금액:
-                            {{ formatNumber(returnTotalAmount) }}
+                            {{ formatNumber(returnTotalAmount) }} 원
                         </span>
                     </div>
                 </template>
@@ -364,11 +365,11 @@
                         <span>합계 : </span>
                         <span>
                             수량:
-                            {{ formatNumber(discardTotalQty) }}
+                            {{ formatNumber(discardTotalQty) }} kg
                         </span>
                         <span>
                             금액:
-                            {{ formatNumber(discardTotalAmount) }}
+                            {{ formatNumber(discardTotalAmount) }} 원
                         </span>
                     </div>
                 </template>
@@ -447,7 +448,7 @@
                             v-model="data.inPrice"
                             mode="decimal"
                             :minFractionDigits="0"
-                            :maxFractionDigits="2"
+                            :maxFractionDigits="5"
                             class="cell-number"
                             inputClass="text-right"
                         />
@@ -456,7 +457,7 @@
                 <Column field="totalPrice" header="합계" style="width: 120px">
                     <template #body="{ data }">
                         <InputNumber
-                            :modelValue="calculateAmount(data)"
+                            :modelValue="calculateProdAmount(data)"
                             readonly
                             class="cell-number readonly-input"
                             inputClass="text-right"
@@ -490,11 +491,11 @@
                         <span>합계 : </span>
                         <span>
                             수량:
-                            {{ formatNumber(prodTotalQty) }}
+                            {{ formatNumber(prodTotalQty) }} kg
                         </span>
                         <span>
                             금액:
-                            {{ formatNumber(prodTotalAmount) }}
+                            {{ formatNumber(prodTotalAmount) }} 원
                         </span>
                     </div>
                 </template>
@@ -547,10 +548,11 @@
                         <InputText v-model="data.itemName" class="cell-input" />
                     </template>
                 </Column>
-                <Column field="weighQty" header="소요량" style="width: 110px">
+                <Column field="requiredQuantity" header="소요량" style="width: 110px">
                     <template #body="{ data }">
                         <InputNumber
-                            v-model="data.weighQty"
+                            v-model="data.requiredQuantity"
+                            :minFractionDigits="0"
                             :maxFractionDigits="3"
                             class="cell-number"
                             inputClass="text-right"
@@ -563,7 +565,7 @@
                             v-model="data.inPrice"
                             mode="decimal"
                             :minFractionDigits="0"
-                            :maxFractionDigits="2"
+                            :maxFractionDigits="3"
                             class="cell-number"
                             inputClass="text-right"
                         />
@@ -601,11 +603,11 @@
                         <span>합계 : </span>
                         <span>
                             수량:
-                            {{ formatNumber(useTotalQty) }}
+                            {{ formatNumber(useTotalQty) }} kg
                         </span>
                         <span>
                             금액:
-                            {{ formatNumber(useTotalAmount) }}
+                            {{ formatNumber(useTotalAmount) }} 원
                         </span>
                     </div>
                 </template>
@@ -719,11 +721,11 @@
                         <span>합계 : </span>
                         <span>
                             수량:
-                            {{ formatNumber(ospTotalQty) }}
+                            {{ formatNumber(ospTotalQty) }} kg
                         </span>
                         <span>
                             금액:
-                            {{ formatNumber(ospTotalAmount) }}
+                            {{ formatNumber(ospTotalAmount) }} 원
                         </span>
                     </div>
                 </template>
@@ -1198,11 +1200,18 @@ const calculateAmount = (row) => {
     return qty * inPrice
 }
 
-const calculateUseQty = (row) => {
-    const weighQty = Number(row.weighQty) || 0
+const calculateProdAmount = (row) => {
+    const qty = Number(row.qty) || 0
     const inPrice = Number(row.inPrice) || 0
 
-    return weighQty * inPrice
+    return qty *inPrice*1000
+}
+
+const calculateUseQty = (row) => {
+    const requiredQuantity = Number(row.requiredQuantity) || 0
+    const inPrice = Number(row.inPrice) || 0
+
+    return requiredQuantity * inPrice
 }
 
 
@@ -1247,13 +1256,13 @@ const prodTotalQty = computed(() => {
 })
 const prodTotalAmount = computed(() => {
     return prodList.value.reduce(
-        (sum, row) => sum + calculateAmount(row), 0,
+        (sum, row) => sum + calculateProdAmount(row), 0,
     )
 })
 
 const useTotalQty = computed(() => {
     return useList.value.reduce(
-        (sum, row) => sum + (Number(row.weighQty) || 0), 0,
+        (sum, row) => sum + (Number(row.requiredQuantity) || 0), 0,
     )
 })
 const useTotalAmount = computed(() => {
