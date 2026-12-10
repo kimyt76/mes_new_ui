@@ -386,20 +386,12 @@ const totalProdQty = computed(() => {
  * 생산수율
  */
 const totalProdYield = computed(() => {
-    const prodQty = Number(totalProdQty.value)
-    const coatingQty = Number(workOrderInfo.coatingProdQty)
-    const orderQty = Number(workOrderInfo.orderQty)
-
-    if (
-        !Number.isFinite(prodQty) ||
-        !Number.isFinite(orderQty) ||
-        orderQty <= 0
-    ) {
+    if ( !Number.isFinite(totalUseQty.value) || !Number.isFinite(totalProdQty.value) ) {
         return '0.00'
     }
 
     return (
-        (totalProdQty.value / workOrderInfo.orderQty) * 100
+        (totalProdQty.value / totalUseQty.value) * 100
     ).toFixed(2)
 })
 
@@ -612,25 +604,18 @@ const checkComplete = async () => {
     // 배치 상태를 가져와서 전 단계가 끝났는지 확인
     const res = await ApiProc.getStatusEndCheck(form.workProcId)
 
-    // if (res.batchStatus < '42') {
-    //     vWarning('충전 공정이 끝나지 않았습니다.')
-    //     return false
-    // }
     if (!res) {
          vWarning('공정상태 정보를 확인할 수 없습니다.')
          return false
     }
-
     if (res.prevCompleteYn !== 'Y') {
          vWarning(`${res.prevProcName} 공정이 끝나지 않았습니다.`)
          return false
     }
-
     if (workRecordList.value.length === 0) {
         vWarning('작업수행정보가 없습니다.')
         return false
     }
-
     // 그 중 testNos 없는 것 체크
     if (prodList.value.filter(row => row.matName).some(row => !row.testNos)) {
         vWarning('미등록 작업이 있습니다.')
