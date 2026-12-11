@@ -82,12 +82,23 @@
             <template #body="slotProps">{{ Number(slotProps.data.orderQty).toLocaleString() }}</template>
         </Column>
         <Column field="procStatusName"   header="제조상태"   :style="{ width: '80px', textAlign: 'center'}" >
-            <template #body="slotProps">
-                {{ slotProps.data.procStatus === '00' ? '작업지시'
-                    : slotProps.data.procStatus === '21' ? '제조중'
-                    : slotProps.data.procStatus === '22' ? '제조완료'
-                    : slotProps.data.procStatus === '99' ? '작업취소'
-                    : '작업지시' }}
+             <template #body="slotProps">
+                <span
+                    class="font-semibold"
+                    :style="{
+                        color: slotProps.data.procStatus === '00' ? '#64748b'
+                            : slotProps.data.procStatus === '21' ? '#2563eb'
+                            : slotProps.data.procStatus === '22' ? '#16a34a'
+                            : slotProps.data.procStatus === '99' ? '#dc2626'
+                            : '#64748b'
+                    }"
+                >
+                    {{ slotProps.data.procStatus === '00' ? '작업지시'
+                        : slotProps.data.procStatus === '21' ? '제조중'
+                        : slotProps.data.procStatus === '22' ? '제조완료'
+                        : slotProps.data.procStatus === '99' ? '작업취소'
+                        : '작업지시' }}
+                </span>
             </template>
         </Column>
         <Column field="batchStatusName"  header="배치상태"   :style="{ width: '80px', textAlign: 'center'}" />
