@@ -251,6 +251,7 @@ import ProcChargeStartPop from './ProcChargeStartPop.vue';
 
 const { vWarning, vSuccess, vInfo, vError } = useAlertStore()
 const loading = ref(false)
+const checkYield = ref('N')
 const dialog = useDialog();
 const dialogRef = inject('dialogRef');
 const isStarted = ref(false)
@@ -361,23 +362,22 @@ const totalProdQty = computed(() => {
  * 생산수율
  */
 const totalProdYield = computed(() => {
-    const prodQty = Number(totalProdQty.value)
-    const coatingQty = Number(workOrderInfo.coatingProdQty)
-     const orderQty = Number(workOrderInfo.orderQty)
-//console.log('prodQty', prodQty)
-//console.log('coatingQty', coatingQty)
-    if (
-        !Number.isFinite(prodQty) ||
-        !Number.isFinite(orderQty) ||
-        orderQty <= 0
-    ) {
+    if ( !Number.isFinite(totalUseQty.value) || !Number.isFinite(totalProdQty.value) ) {
         return '0.00'
     }
 
-    return (
-        ( totalProdQty.value /workOrderInfo.orderQty) * 100
-    ).toFixed(2)
+    //아이패치, 제트래그
+    if ( checkYield.value === 'Y' ) {
+        return (
+            (totalProdQty.value  / (totalUseQty.value /2) ) * 100
+        ).toFixed(2)
+    }else{
+        return (
+            (totalProdQty.value / totalUseQty.value) * 100
+        ).toFixed(2)
+    }
 })
+
 /**
  * 리스트 값 변경 시
  * workOrderInfo 값 자동 갱신
@@ -590,11 +590,6 @@ const checkComplete = async () =>{
     //배치 상태를을 가져와서 전 단계가 끝났는지 확인 로직
     const res = await ApiProc.getStatusEndCheck(form.workProcId)
 
-    //if ( res.batchStatus < '32') {
-     //   vWarning('코팅 공정이 끝나지 않았습니다.')
-      //  return false
-    //}
-
     if (!res) {
          vWarning('공정상태 정보를 확인할 수 없습니다.')
          return false
@@ -626,6 +621,7 @@ const fillRows = (list = [], rowCount, createRow) => {
     }));
 };
 const btnStatus = ref('')
+
 const callChargeInfo = async () =>{
     const params = {
         workProcId: form.workProcId || dialogRef.value.data.workProcId,
@@ -648,6 +644,12 @@ const callChargeInfo = async () =>{
     btnStatus.value = String(workOrderInfo.procStatus ?? '').trim()
     isStarted.value = btnStatus.value === '00'
     isComplete.value = btnStatus.value === '42'
+
+    //아이패치, 제트래그는 수율 계산식이 다르므로 계산식 변경  checkYield
+    if (form.itemCd?.startsWith('JAB')) {
+    // JAB로 시작하는 경우 처리
+        checkYield.value = 'Y';
+    }
 }
 onMounted( () => {
     callChargeInfo()
