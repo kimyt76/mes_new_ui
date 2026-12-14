@@ -24,7 +24,7 @@ export default [
         name:'QcTestType',
         component: () => import('@/views/qc/qcTestType/QcTestTypeList.vue')
       },
-       /* 품질검사 유형 */
+       /* 불량 내역 */
       {
         path:'qcDefectDetail',
         name:'QcDefectDetail',
