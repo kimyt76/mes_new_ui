@@ -232,7 +232,7 @@ const downloadExcel = () =>{
     console.warn("No Columns Found");
     return;
   }
-  exportToExcel(matOrderlist.value, "발주 리스트", cols);
+  exportToExcel(purchaseOrderList.value, "발주 리스트", cols);
 }
 
 
