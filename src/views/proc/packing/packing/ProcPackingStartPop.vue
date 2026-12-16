@@ -191,7 +191,8 @@ const saveInfo = async () => {
         };
 
         const cntRes = await ApiProc.getProcStartCnt(params);
-        const cnt = Number(cntRes.data?.data ?? 0);
+        const cnt = Number(cntRes.data);
+
 
         // 이미 시작된 작업이면 차단
         if (cnt > 0) {
