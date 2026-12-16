@@ -307,9 +307,55 @@ export const ApiQc = {
     },
 
 
+    //=============불량내역===========================
+    getDefectTCodeList: async(params) =>{
+        try{
+            const res = await API_URL.post('/qcDefectDetail/getDefectTCodeList')
 
+            return res.data
+        }catch(err){
+            throw err.response
+        }
+    },
 
+    getQcDefectList: async(params) =>{
+        try{
+            const res = await API_URL.post('/qcDefectDetail/getQcDefectList', params)
 
+            return res.data
+        }catch(err){
+            throw err.response
+        }
+    },
+
+    getQcDefectDetailInfo: async(id) =>{
+        try{
+            const res = await API_URL.get(`/qcDefectDetail/getQcDefectDetailInfo/${id}`)
+
+            return res.data
+        }catch(err){
+            throw err.response
+        }
+    },
+
+    saveQcDefectDetailInfo: async(params) =>{
+        return await API_URL.post('/qcDefectDetail/saveQcDefectDetailInfo', params)
+    },
+
+    defectDetailDownloadExcel: async (param) => {
+        try {
+            const res = await API_URL.post('/qcDefectDetail/defectDetailDownloadExcel',param,
+                    {
+                        responseType: 'blob'
+                    }
+                )
+
+            return res.data
+        } catch (err) {
+            console.error('Download error:', err)
+            throw new Error(err.response?.data || '파일 다운로드 중 오류가 발생했습니다.')
+        }
+    },
 
 
 }
