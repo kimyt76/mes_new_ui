@@ -208,9 +208,6 @@ onMounted(async () => {
 // 엑셀 다운로드
 // ============================
 const downloadExcel = async (type) => {
-
-    console.log('selectItem.value', selectItem.value)
-
     if(isEmpty(selectItem.value.qcDefectId)){
         vWarning('불량내역 저장 후에 다운로드가 가능합니다.')
         return

@@ -688,8 +688,6 @@ onMounted(async () => {
         defectGbs.value = await ApiCommon.getCodeList('DEFECT_DETAIL_GB')
         allDefectTypeList.value = await ApiQc.getDefectTCodeList()
 
-        console.log('data',  data )
-
         if (data?.qcDefectId) {
             // 상세조회 API 및 imageUrl 응답 필드는 실제 서버 계약에 맞춰 연결
             const res = await ApiQc.getQcDefectDetailInfo(data.qcDefectId)
