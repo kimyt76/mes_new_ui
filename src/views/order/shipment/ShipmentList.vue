@@ -55,9 +55,10 @@
         v-model:selection="selectItems"
         dataKey="shipmentId"
         :value="shipmentList"
+        :loading="loading"
         paginator :rows="20"
         :rowsPerPageOptions="[20,30,40]"
-        scrollHeight="700px"
+        scrollHeight="680px"
         scrollable
         showGridlines
         tableStyle="w-full; table-layout: fixed;"
@@ -130,6 +131,7 @@ import ShipmentDetailPop from './ShipmentDetailPop.vue';
 import ShipmentRegPop from './ShipmentRegPop.vue';
 
 const {vSuccess, vWarning, vInfo} = useAlertStore()
+const loading = ref(false)
 const dialog = useDialog()
 const dt = ref(null);
 const selectItems = ref([])
@@ -281,11 +283,18 @@ const handleDateChange = () =>{
 
 // form
 const srhList = async () =>{
-    const params = {
-        ...form
+    loading.value = true
+    try{
+         const params = {
+                ...form
+            }
+            // api
+            shipmentList.value = await ApiOrder.getShipmentList(params);
+    }catch(err){
+        handleApiError(err)
+    }finally{
+        loading.value = false
     }
-    // api
-    shipmentList.value = await ApiOrder.getShipmentList(params);
 }
 
 const handlerSelected = () =>{
