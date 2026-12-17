@@ -3,33 +3,19 @@
 <Breadcrumb :home="home" :model="items"/>
 <form @submit.prevent="srhList" class="space-y-4">
     <Toolbar class="flex flex-wrap mt-2 mb-2 gap-1 w-full"  >
-
         <template #start>
-
             <div class="flex flex-wrap items-center gap-2 w-full">
-
                 <DateRangePicker
-
                     v-model:startDate="form.strDate"
-
                     v-model:endDate="form.endDate"
-
                     @change="handleDateChange"
-
                 />
-
                 <FloatLabel variant="on">
-
                     <Select v-model="form.areaCd" :options="areaCds"
-
                     optionLabel="codeNm"
-
                     optionValue="code"
-
                     style="width: 120px"
-
                      @change="srhList"
-
                     />
 
                     <label for="on_label">구역(공장)</label>
@@ -37,94 +23,50 @@
                 </FloatLabel>
 
                 <FloatLabel variant="on">
-
                     <Select v-model="form.retestYn" :options="retestYns"
-
                     optionLabel="codeNm"
-
                     optionValue="code"
-
                     style="width: 120px"
-
                      @change="srhList"
-
                     />
-
                     <label for="on_label">검사유형</label>
-
                 </FloatLabel>
-
                 <FloatLabel variant="on">
-
                     <Select v-model="form.itemTypeCd" :options="itemTypeCds"
-
                     optionLabel="codeNm"
-
                     optionValue="code"
-
                     style="width: 120px"
-
                      @change="srhList"
-
                     />
-
                     <label for="on_label">품목구분</label>
-
                 </FloatLabel>
-
                 <FloatLabel variant="on">
-
                     <InputText id="on_label" v-model="form.itemName" style="width: 180px"/>
-
                     <label for="on_label">품목명</label>
-
                 </FloatLabel>
-
                 <FloatLabel variant="on">
-
                     <InputText id="on_label1" v-model="form.itemCd" style="width: 150px"/>
-
                     <label for="on_label1">품목코드</label>
-
                 </FloatLabel>
-
                 <FloatLabel variant="on">
-
                     <InputText id="on_label1" v-model="form.testNo" style="width: 150px" />
-
                     <label for="on_label1">시험번호</label>
-
                 </FloatLabel>
-
                 <FloatLabel variant="on">
-
                     <Select v-model="form.passState" :options="passStates"
                     optionLabel="codeNm"
-
                     optionValue="code"
-
                     style="width: 120px"
-
                      @change="srhList"
-
                     />
-
                     <label for="on_label">판정상태</label>
-
                 </FloatLabel>
 
-
-
                 <Button label="검색" icon="pi pi-search" type="submit" class="bg-blue-500 text-white hover:bg-blue-600" />
-
                 <Button label="초기화" icon="pi pi-refresh" severity="secondary" type="button" @click="resetSearch" />
-
             </div>
-
         </template>
-
     </Toolbar>
-
 </form>
 
 <div class="flex items-center justify-end gap-2 mb-2">
@@ -137,33 +79,20 @@
 <div>
 
     <DataTable
-
         ref="dt"
-
         v-model:selection="selectItem"
-
         :value="qcTestList"
-
+        :loading="loading"
         dataKey="qcTestId"
-
         paginator :rows="20"
-
         :rowsPerPageOptions="[20,30,40]"
-
         scrollable
-
         scrollHeight="700px"
-
         showGridlines
-
         class="my-table excel-copy-table"
-
         @mousedown="handleCellMouseDown"
-
         @mouseover="handleCellMouseOver"
-
         @click.capture="handleTableClickCapture"
-
         >
 
         <Column selectionMode="multiple"  headerStyle="width: 3rem" style="text-align: center;"></Column>
@@ -244,6 +173,7 @@ import RetestPop from './RetestPop.vue';
 
 
 const dt = ref(null);
+const loading = ref(false);
 const {vInfo, vWarning} = useAlertStore()
 const dialog = useDialog()
 const selectItem = ref([]);
@@ -312,250 +242,125 @@ const getCellPosition = (target) =>{
 }
 
 
-
 const clearExcelSelection = () =>{
-
     const table = getTableElement()
-
     if (!table) return
 
-
-
     table.querySelectorAll('td.excel-selected').forEach(td => {
-
         td.classList.remove('excel-selected')
-
     })
-
-
 
     dragStart.value = null
-
     dragEnd.value = null
-
     excelSelectionActive.value = false
-
 }
 
-
-
 const updateSelectedCells = () =>{
-
     const table = getTableElement()
-
     if (!table) return
 
-
-
     table.querySelectorAll('td.excel-selected').forEach(td => {
-
         td.classList.remove('excel-selected')
-
     })
-
-
 
     if (!dragStart.value || !dragEnd.value) return
 
-
-
     const startRow = Math.min(
-
         dragStart.value.row,
-
         dragEnd.value.row
-
     )
-
-
 
     const endRow = Math.max(
-
         dragStart.value.row,
-
         dragEnd.value.row
-
     )
-
-
 
     const startCol = Math.min(
-
         dragStart.value.col,
-
         dragEnd.value.col
-
     )
-
-
 
     const endCol = Math.max(
-
         dragStart.value.col,
-
         dragEnd.value.col
-
     )
-
-
 
     const rows = Array.from(
-
         table.querySelectorAll('.p-datatable-tbody > tr')
-
     )
 
-
-
     for (let r = startRow; r <= endRow; r++) {
-
         const row = rows[r]
-
         if (!row) continue
-
-
 
         const cells = Array.from(row.children)
 
-
-
         for (let c = startCol; c <= endCol; c++) {
-
             const cell = cells[c]
-
-
-
             if (cell) {
-
                 cell.classList.add('excel-selected')
-
             }
-
         }
-
     }
-
 }
-
 
 
 const handleCellMouseDown = (event) =>{
-
     if (event.button !== 0) return
 
-
-
     const pos = getCellPosition(event.target)
 
     if (!pos) return
-
-
 
     dragStart.value = pos
-
     dragEnd.value = pos
-
     isDragging.value = true
-
     didDrag.value = false
-
     excelSelectionActive.value = true
-
-
 
     updateSelectedCells()
 
-
-
     document.addEventListener('mouseup', handleMouseUp, {
-
         once: true
-
     })
-
 }
 
-
-
 const handleCellMouseOver = (event) =>{
-
     if (!isDragging.value) return
-
-
 
     const pos = getCellPosition(event.target)
 
     if (!pos) return
 
-
-
-    if (
-
-        dragEnd.value?.row !== pos.row ||
-
-        dragEnd.value?.col !== pos.col
-
-    ) {
-
+    if ( dragEnd.value?.row !== pos.row || dragEnd.value?.col !== pos.col ) {
         didDrag.value = true
-
     }
 
-
-
     dragEnd.value = pos
-
-
-
     updateSelectedCells()
-
 }
-
-
 
 const handleMouseUp = () =>{
-
     isDragging.value = false
-
 }
-
-
 
 const handleTableClickCapture = (event) =>{
-
     if (!didDrag.value) return
 
-
-
     event.preventDefault()
-
     event.stopPropagation()
-
-
-
     didDrag.value = false
-
 }
 
-
-
 const handleDocumentMouseDown = (event) =>{
-
     const table = getTableElement()
 
     if (!table) return
 
-
-
     if (!table.contains(event.target)) {
-
         clearExcelSelection()
-
     }
-
 }
-
-
 
 const handleCopy = (event) =>{
 
@@ -774,70 +579,46 @@ const printPdf = async () =>{
         // window.URL.revokeObjectURL(url)
 
     } catch (err) {
-
         handleApiError(err)
-
     }
-
 }
-
-
-
-
 
 const srhList = async () =>{
+    loading.value = true
 
-    const params = {
-
-        ...form
-
-    }
-
-
-
-    qcTestList.value = await ApiQc.getQcTestList(params)
-
-    selectItem.value = null;
-
-}
-
-
-
-const reqTestPop = () =>{
-
-     dialog.open(RetestPop, {
-
-        props: {
-
-            header: '재검사요청등록',
-
-            modal: true,
-
-            draggable: false,
-
-        },
-
-        onClose: () => {
-
-            srhList()
-
+    try{
+        const params = {
+            ...form
         }
 
-    })
+        qcTestList.value = await ApiQc.getQcTestList(params)
+        selectItem.value = null;
 
+    }catch(err){
+        handleApiError(err)
+    }finally{
+        loading.value = false
+    }
+}
+
+const reqTestPop = () =>{
+     dialog.open(RetestPop, {
+        props: {
+            header: '재검사요청등록',
+            modal: true,
+            draggable: false,
+        },
+        onClose: () => {
+            srhList()
+        }
+    })
 }
 
 const selectBtnClick = (type, data) =>{
-
     if (!data || data.length === 0) {
-
         vWarning('검사할 항목을 선택해주세요.')
-
         return
-
     }
-
-
 
     if (data.length > 1) {
 
