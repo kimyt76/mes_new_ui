@@ -121,9 +121,8 @@ const form = reactive({
 const getTestNo = async () =>{
     const res = await ApiQc.getQcTestNoInfo(form.testNo)
 
-    console.log('res', res)
     if ( isEmpty(res) ) return vWarning('시험번호가 없습니다.')
-    if ( res.passState === 'PASS') return vWarning('시험번호가 적합상태입니다.')
+    //if ( res.passState === 'PASS') return vWarning('시험번호가 적합상태입니다.')
     Object.assign(form, res)
 }
 
