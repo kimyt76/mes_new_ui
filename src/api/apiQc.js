@@ -356,6 +356,14 @@ export const ApiQc = {
             throw new Error(err.response?.data || '파일 다운로드 중 오류가 발생했습니다.')
         }
     },
+    getQcDefectCount: async(params) =>{
+        try{
+            const res = await API_URL.post('/qcDefectDetail/getQcDefectCount', params)
 
+            return res.data
+        }catch(err){
+            throw err.response
+        }
+    },
 
 }
