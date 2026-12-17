@@ -112,7 +112,7 @@ const props = defineProps({
   },
   maxFileSize: {
     type: Number,
-    default: 1024 * 1024 * 50, // 50MB
+    default: 1024 * 1024 * 80, // 80MB
   },
   disabled: {
     type: Boolean,
