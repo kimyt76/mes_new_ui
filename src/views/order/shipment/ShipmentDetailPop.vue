@@ -1,4 +1,6 @@
 <template>
+<div class="shipment-detail-layout">
+<div class="shipment-detail-content">
 <Card style="width: 90rem; height: 15rem;">
     <template #content>
         <!-- Row 1 -->
@@ -131,12 +133,12 @@
         />
     </div>
 </div>
-<div class="table-wrapper mt-2" :style="{ height: `${TABLE_BODY_HEIGHT + 40}px` }">
+<div class="table-wrapper mt-2">
     <DataTable
         :value="shipmentItemList"
         class="my-table fixed-table"
         scrollable
-        :scrollHeight="`${TABLE_BODY_HEIGHT}px`"
+        scrollHeight="flex"
         show-gridlines
         >
         <Column field="poNo"        header="PONO"       :style="{ width: '120px', 'text-align': 'center' }" />
@@ -154,33 +156,54 @@
                 </template>
               </Column>
         <Column field="makeNo"      header="제조번호"   :style="{ width: '170px', 'text-align': 'center' }" ></Column>
-        <Column field="qcStatus"    header="품질상태"       :style="{ width: '80px', 'text-align': 'center' }" >
+        <Column field="qcStatus" header="품질상태" :style="{ width: '80px', textAlign: 'center' }">
             <template #body="slotProps">
-                    {{ slotProps.data.qcStatus === 'REQ' ? '시험대기'
-                        : slotProps.data.qcStatus === 'ING' ? '시험중'
-                        : slotProps.data.qcStatus === 'ING2' ? '검토대기'
-                        : slotProps.data.qcStatus === 'ING3' ? '승인대기'
-                        : slotProps.data.qcStatus === 'PASS' ? '적합'
-                        : slotProps.data.qcStatus === 'FAIL' ? '부적합'
-                        : '' }}
-                </template>
+                {{ slotProps.data.qcStatus === 'REQ' ? '시험대기'
+                    : slotProps.data.qcStatus === 'ING' ? '시험중'
+                    : slotProps.data.qcStatus === 'ING2' ? '검토대기'
+                    : slotProps.data.qcStatus === 'ING3' ? '승인대기'
+                    : slotProps.data.qcStatus === 'PASS' ? '적합'
+                    : slotProps.data.qcStatus === 'FAIL' ? '부적합'
+                    : '' }}
+            </template>
+            <template #footer>
+                <div class="text-center font-bold w-full">
+                    합계
+                </div>
+            </template>
         </Column>
-        <Column field="stockQty"    header="재고수량"   :style="{ width: '100px', textAlign:'right'}" :bodyStyle="{ padding: '0'}" >
-            <template #body="slotProps">{{ Number(slotProps.data.stockQty).toLocaleString() }}</template>
-        </Column>
-        <Column field="qty" header="출고수량"   :style="{ width: '100px'}"  :bodyStyle="{ padding: '0'}">
+        <Column field="stockQty" header="재고수량" :style="{ width: '100px', textAlign: 'right' }" :bodyStyle="{ padding: '0' }">
             <template #body="slotProps">
-                <div @keydown.capture="(event) => handleNumberArrow(event, slotProps.index, 'qty')">
-                <InputNumber
-                    v-model="slotProps.data.qty"
-                    :inputId="`shipment-edit-${slotProps.index}-qty`"
-                    class="w-full"
-                    :min="0"
-                    :maxFractionDigits="5"
-                    :useGrouping="true"
-                    :inputStyle="{ width: '100px', 'text-align': 'right' }"
-                    @update:modelValue="() => onChangeRow(slotProps.data)"
-                />
+                {{ formatQty(slotProps.data.stockQty) }}
+            </template>
+            <template #footer>
+                <div class="text-right font-bold w-full">
+                    {{ formatQty(totalStockQty) }}
+                </div>
+            </template>
+        </Column>
+        <Column field="qty" header="출고수량" :style="{ width: '100px' }" :bodyStyle="{ padding: '0' }">
+            <template #body="slotProps">
+                <div @keydown.capture="(event) =>
+                    handleNumberArrow(event, slotProps.index, 'qty')">
+                    <InputNumber
+                        v-model="slotProps.data.qty"
+                        :inputId="`shipment-edit-${slotProps.index}-qty`"
+                        class="w-full"
+                        :min="0"
+                        :maxFractionDigits="5"
+                        :useGrouping="true"
+                        :inputStyle="{
+                            width: '100px',
+                            'text-align': 'right'
+                        }"
+                        @update:modelValue="() => onChangeRow(slotProps.data)"
+                    />
+                </div>
+            </template>
+            <template #footer>
+                <div class="text-right font-bold text-blue-600 w-full">
+                    {{ formatQty(totalShipmentQty) }}
                 </div>
             </template>
         </Column>
@@ -207,11 +230,13 @@
         </Column>
     </DataTable>
 </div>
-<div class="flex gap-2 justify-end pt-3">
+</div>
+<div class="shipment-detail-actions flex gap-2 justify-end">
     <Button v-if="!isShipmentYn" label="저장"  class="p-button-secondary"  :disabled="writeYn !== 'Y'" @click="saveGuard(saveInfo)" />
     <Button label="닫기"  outlined class="ml-2" @click="closeDialog" />
 </div>
 
+</div>
 <Dialog
     v-model:visible="workItemDialog"
     header="품목 목록"
@@ -243,12 +268,10 @@ import { isEmpty, todayKST } from '@/util/common';
 import { handleApiError } from '@/util/errorHandler';
 import ItemListPop from '@/views/stock/realStock/ItemListPop.vue';
 import { useDialog } from 'primevue';
-import { inject, onMounted, reactive, ref } from 'vue';
+import { computed, inject, onMounted, reactive, ref } from 'vue';
 import ClientListPop from '../client/ClientListPop.vue';
 import ShipmentItemListPop from './ShipmentItemListPop.vue';
 
-// 출고품목 테이블 내용 높이(px): 저장 버튼이 가려지면 이 숫자만 줄이세요.
-const TABLE_BODY_HEIGHT = 300
 
 const isShipmentYn = ref(false)
 const dialog = useDialog()
@@ -257,6 +280,29 @@ const { vError, vSuccess, vWarning, vInfo } = useAlertStore()
 const attachFile = ref([])
 const dialogRef = inject('dialogRef')
 const shipmentItemList = ref([])
+
+// 재고수량 합계
+const totalStockQty = computed(() =>
+    shipmentItemList.value.reduce(
+        (sum, row) => sum + (Number(row.stockQty) || 0), 0
+    )
+)
+
+// 출고수량 합계
+const totalShipmentQty = computed(() =>
+    shipmentItemList.value.reduce(
+        (sum, row) => sum + (Number(row.qty) || 0), 0
+    )
+)
+
+// 수량 표시 형식
+const formatQty = (value) => {
+    return Number(value || 0).toLocaleString('ko-KR', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 6
+    })
+}
+
 const shipmentStatus = ref([])
 const shipmentTypes = ref([])
 const deleteShipmentItemIds = ref([])
@@ -543,6 +589,51 @@ const closeDialog = () =>{
 </script>
 
 <style scoped>
+
+/* 팝업 본문과 버튼 영역 분리 */
+.shipment-detail-layout {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 100px);
+    max-height: 100%;
+    min-height: 0;
+    overflow: hidden;
+}
+.shipment-detail-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+}
+.shipment-detail-content > :not(.table-wrapper) {
+    flex-shrink: 0;
+}
+.table-wrapper {
+    flex: 1 1 0;
+    min-height: 160px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.table-wrapper :deep(.p-datatable) {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+.table-wrapper :deep(.p-datatable-table-container) {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+}
+.shipment-detail-actions {
+    flex: 0 0 auto;
+    padding: 12px 0 4px;
+    border-top: 1px solid #e5e7eb;
+    background: var(--p-content-background, #fff);
+}
+
 ::v-deep(.my-table .p-datatable-thead > tr > th) {
   background-color: #BCAAA4;
   color: white;
@@ -558,5 +649,13 @@ const closeDialog = () =>{
 }
 ::v-deep(.fixed-table table) {
     table-layout: fixed !important;
+}
+::v-deep(.my-table .p-datatable-tfoot > tr > td) {
+    background-color: #F5F5F5;
+    color: #333333;
+    font-size: 14px;
+    font-weight: bold;
+    padding: 8px 6px;
+    border-top: 2px solid #BCAAA4;
 }
 </style>
