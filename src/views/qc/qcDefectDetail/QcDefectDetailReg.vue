@@ -66,19 +66,13 @@
                         />
                         <label for="itemTypeCd">품목구분</label>
                     </FloatLabel>
-
-                    <FloatLabel variant="on">
-                        <Select
-                            id="defectTypeCd"
-                            v-model="form.defectTypeCd"
-                            :options="defectTypeCds"
-                            optionLabel="codeNm"
-                            optionValue="code"
+                    <FloatLabel variant="on" >
+                        <InputText
+                            id="detailType"
+                            v-model="form.detailType"
                             class="w-full"
-                            showClear
-                            readonly
                         />
-                        <label for="defectTypeCd">불량유형</label>
+                        <label for="detailType">상세분류</label>
                     </FloatLabel>
                     <FloatLabel variant="on" class="span-2">
                         <InputText
@@ -173,15 +167,19 @@
                         />
                         <label for="salesManagerId">영업담당자</label>
                     </FloatLabel>
-                    <FloatLabel variant="on" class="span-2">
-                        <InputText
-                            id="detailType"
-                            v-model="form.detailType"
+                    <FloatLabel variant="on">
+                        <Select
+                            id="defectTypeCd"
+                            v-model="form.defectTypeCd"
+                            :options="defectTypeCds"
+                            optionLabel="codeNm"
+                            optionValue="code"
                             class="w-full"
+                            showClear
+                            readonly
                         />
-                        <label for="detailType">상세분류</label>
+                        <label for="defectTypeCd">불량유형</label>
                     </FloatLabel>
-
                     <FloatLabel variant="on">
                         <Select
                             id="detailGb"
