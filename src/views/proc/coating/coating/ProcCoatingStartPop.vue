@@ -179,17 +179,14 @@ const saveInfo = async () => {
         // =================================================
         // 기존 작업 데이터 건수 조회
         // =================================================
-        console.log('form.workProcId:', form.workProcId);
-
         const params = {
             procCd: 'PRC003',
             workProcId: form.workProcId,
         };
 
         const cntRes = await ApiProc.getProcStartCnt(params);
-        const cnt = Number(cntRes.data?.data ?? 0);
 
-        console.log('공정 시작 조회 cnt:', cnt);
+        const cnt = Number(cntRes.data);
 
         // 이미 시작된 작업이면 차단
         if (cnt > 0) {
