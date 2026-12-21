@@ -48,7 +48,6 @@
                             v-model="form.seq"
                             inputClass="text-center"
                             :inputStyle="{ width: '48px' }"
-                            readonly
                         />
                         <label>순번</label>
                     </FloatLabel>
@@ -94,6 +93,7 @@
 <script setup>
 import { ApiQc } from '@/api/apiQc';
 import { useAlertStore } from '@/stores/alert';
+import { useAuthStore } from '@/stores/auth';
 import { isEmpty, todayKST } from '@/util/common';
 import StorageListPop from '@/views/system/storage/StorageListPop.vue';
 import UserListPop from '@/views/system/user/UserListPop.vue';
@@ -101,6 +101,7 @@ import { useDialog } from 'primevue';
 import { inject, onMounted, reactive } from 'vue';
 
 const {vSuccess , vInfo, vWarning} = useAlertStore()
+const { memberNm, userId} = useAuthStore()
 const dialog = useDialog()
 const dialogRef = inject('dialogRef')
 const form = reactive({
@@ -124,6 +125,7 @@ const getTestNo = async () =>{
     if ( isEmpty(res) ) return vWarning('시험번호가 없습니다.')
     //if ( res.passState === 'PASS') return vWarning('시험번호가 적합상태입니다.')
     Object.assign(form, res)
+    form.reqDate = todayKST()
 }
 
 const saveInfo = async () =>{
@@ -172,7 +174,8 @@ const openPop = (type) =>{
 
 onMounted( async () =>{
    // await ApiCommon.getNextSeq('tb_qc_test_mst','test_no', )
-
+    form.reqTesterName = memberNm
+    form.reqTesterId = userId
 })
 
 const closeDialog = () =>{
