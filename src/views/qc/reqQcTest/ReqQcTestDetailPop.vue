@@ -179,6 +179,7 @@ const form = reactive({
 
     itemTypeCd: '',
 
+    retestYn: '',
     qcTestId: '',
 })
 
@@ -193,11 +194,14 @@ const saveInfo = async () =>{
 }
 
 const deleteInfo = async () =>{
+    if(form.retestYn !== 'Y'){
+        return vWarning('삭제할 할 수 없습니다.')
+    }
+
     if(!confirm('정말 삭제하시겠습니까?')){
         return;
     }
-
-    const res = await ApiQc.deleteQcTest(form.testNo)
+    const res = await ApiQc.deleteQcTest(form.qcTestId)
     vSuccess('삭제되었습니다.')
     closeDialog()
 }
