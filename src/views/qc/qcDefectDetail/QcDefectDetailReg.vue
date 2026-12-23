@@ -243,7 +243,7 @@
                         </div>
                     </div>
 
-                    <input ref="fileInput" type="file" accept="image/*" hidden @change="selectImage" />
+                    <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="selectImage" />
 
                     <div class="photo-buttons">
                         <Button :label="imageUrl ? '사진 변경' : '사진 등록'" icon="pi pi-upload" severity="secondary" outlined size="small" @click="openFileDialog" />
@@ -253,6 +253,41 @@
                     <div v-if="form.imageAction !== 'KEEP'" class="image-status" role="status">
                         <span v-if="form.imageAction === 'DELETE'" class="text-red-500">저장 시 기존 사진이 삭제됩니다.</span>
                         <span v-else class="text-blue-500">{{ hasOriginalImage ? '저장 시 기존 사진이 변경됩니다.' : '저장 시 신규 사진이 등록됩니다.' }}</span>
+                    </div>
+                    <!-- 추가 첨부파일 : 대표 사진(SEQ 1)을 제외한 파일 -->
+                    <div class="attachment-area" @dragover.prevent @drop.prevent="dropAttachFiles">
+                        <div class="attachment-header">
+                            <span class="attachment-title">추가 첨부파일 ({{ attachmentCount }}건)</span>
+                            <Button label="파일 추가" icon="pi pi-plus" severity="secondary" outlined size="small" @click="openAttachFileDialog" />
+                        </div>
+                        <input ref="attachFileInput" type="file" multiple hidden @change="selectAttachFiles" />
+                        <div v-if="!attachmentRows.length" class="attachment-empty">
+                            추가 파일을 선택하거나 여기에 드래그하세요.
+                        </div>
+                        <div v-else class="attachment-list">
+                            <div v-for="row in attachmentRows" :key="row.key" class="attachment-row">
+                                <i class="pi pi-file attachment-icon" aria-hidden="true"></i>
+                                <div class="attachment-file-info">
+                                    <div class="attachment-name" :class="{ 'attachment-deleted': row.deleted }" :title="row.fileName">{{ row.fileName }}</div>
+                                    <div class="attachment-file-status">
+                                        <span v-if="row.deleted" class="text-red-500">삭제 예정</span>
+                                        <span v-else-if="row.isNew" class="text-blue-500">신규</span>
+                                        <span v-else>등록 완료</span>
+                                        <span v-if="row.fileSize != null"> · {{ formatAttachSize(row.fileSize) }}</span>
+                                    </div>
+                                </div>
+                                <Button v-if="!row.deleted" icon="pi pi-download" text rounded size="small" severity="secondary"
+                                    aria-label="첨부파일 다운로드" title="다운로드"
+                                    :loading="downloadingKeys.includes(row.key)" @click="downloadAttachFile(row)" />
+                                <Button v-if="row.deleted" icon="pi pi-undo" text rounded size="small" severity="secondary"
+                                    aria-label="첨부파일 삭제 취소" title="삭제 취소" @click="restoreAttachFile(row)" />
+                                <Button v-else icon="pi pi-trash" text rounded size="small" severity="danger"
+                                    aria-label="첨부파일 삭제" title="삭제" @click="removeAttachFile(row)" />
+                            </div>
+                        </div>
+                        <div v-if="newAttachFiles.length || deleteFileSeqs.length" class="attachment-file-status">
+                            저장 시 추가 및 삭제 내역이 반영됩니다.
+                        </div>
                     </div>
                 </Fieldset>
 
@@ -395,20 +430,21 @@ const openFileDialog = () => {
 }
 
 const selectImage = (event) => {
-    const file = event.target.files?.[0]
-
-    if (file) {
-        setImage(file)
-    }
+    const files = Array.from(event.target.files || [])
+    selectRepresentativeFiles(files)
 
     event.target.value = ''
 }
 
 const dropImage = (event) => {
-    const file = event.dataTransfer.files?.[0]
+    selectRepresentativeFiles(Array.from(event.dataTransfer.files || []))
+}
 
-    if (file) {
-        setImage(file)
+// 여러 사진 선택 시 첫 번째 파일만 대표 이미지로 지정
+const selectRepresentativeFiles = (files) => {
+    if (!files.length) return
+    if (setImage(files[0])) {
+        addAttachFiles(files.slice(1))
     }
 }
 
@@ -428,6 +464,7 @@ const setImage = (file) => {
     objectUrl = URL.createObjectURL(file)
     imageUrl.value = objectUrl
     form.imageAction = 'SAVE'
+    return true
 }
 
 const clearObjectUrl = () => {
@@ -473,14 +510,14 @@ const setOriginalImage = (url) => {
 }
 
 // 저장된 불량사진 조회
-const getOriginalImage = async (file) => {
+const getOriginalImage = async () => {
     if (originalObjectUrl) URL.revokeObjectURL(originalObjectUrl)
     originalObjectUrl = null
     setOriginalImage('')
     if (!form.attachFileId) return
 
     try {
-        const res = await ApiCommon.download(form.attachFileId, form.seq)
+        const res = await ApiCommon.download(form.attachFileId, 1)
         const blob = res instanceof Blob ? res : res?.data
         if (disposed) return
         if (!(blob instanceof Blob) || !blob.size || !blob.type.startsWith('image/')) {
@@ -490,6 +527,129 @@ const getOriginalImage = async (file) => {
         setOriginalImage(originalObjectUrl)
     } catch (err) {
         if (!disposed) vWarning('기존 불량사진을 불러오지 못했습니다.')
+    }
+}
+
+// ============================
+// 추가 첨부파일 관리 (SEQ 2 이상)
+// ============================
+const attachFileInput = ref(null)
+const attachFiles = ref([])
+const newAttachFiles = ref([])
+const deleteFileSeqs = ref([])
+const downloadingKeys = ref([])
+let newAttachKey = 0
+
+const attachmentRows = computed(() => [
+    ...attachFiles.value.map(file => ({
+        ...file,
+        key: `saved-${file.seq}`,
+        isNew: false,
+        deleted: deleteFileSeqs.value.includes(file.seq)
+    })),
+    ...newAttachFiles.value.map(row => ({
+        ...row,
+        fileName: row.file.name,
+        fileSize: row.file.size,
+        isNew: true,
+        deleted: false
+    }))
+])
+const attachmentCount = computed(() => attachmentRows.value.filter(row => !row.deleted).length)
+
+const openAttachFileDialog = () => {
+    attachFileInput.value?.click()
+}
+
+const selectAttachFiles = (event) => {
+    addAttachFiles(Array.from(event.target.files || []))
+    event.target.value = ''
+}
+
+const dropAttachFiles = (event) => {
+    addAttachFiles(Array.from(event.dataTransfer.files || []))
+}
+
+const addAttachFiles = (files) => {
+    const emptyFiles = []
+    for (const file of files) {
+        if (!file.size) {
+            emptyFiles.push(file.name)
+            continue
+        }
+        newAttachFiles.value.push({
+            key: `new-${++newAttachKey}`,
+            file
+        })
+    }
+    if (emptyFiles.length) vWarning(`빈 파일은 등록할 수 없습니다: ${emptyFiles.join(', ')}`)
+}
+
+// 상세조회 API의 fileList에서 대표 사진을 제외한 파일만 관리
+const setAttachFiles = (fileList = []) => {
+    attachFiles.value = fileList
+        .map(file => ({ ...file, seq: Number(file.seq) }))
+        .filter(file => Number.isInteger(file.seq) && file.seq > 1)
+        .sort((a, b) => a.seq - b.seq)
+    newAttachFiles.value = []
+    deleteFileSeqs.value = []
+}
+
+const removeAttachFile = (row) => {
+    if (row.isNew) {
+        newAttachFiles.value = newAttachFiles.value.filter(file => file.key !== row.key)
+    } else if (!deleteFileSeqs.value.includes(row.seq)) {
+        deleteFileSeqs.value.push(row.seq)
+    }
+}
+
+const restoreAttachFile = (row) => {
+    deleteFileSeqs.value = deleteFileSeqs.value.filter(seq => seq !== row.seq)
+}
+
+const formatAttachSize = (size) => {
+    const bytes = Number(size)
+    if (!Number.isFinite(bytes) || bytes < 0) return ''
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+const downloadAttachFile = async (row) => {
+    if (row.deleted || downloadingKeys.value.includes(row.key)) return
+    downloadingKeys.value.push(row.key)
+    try {
+        let blob
+        if (row.isNew) {
+            blob = row.file
+        } else {
+            if (!form.attachFileId) {
+                vWarning('첨부파일 정보가 없습니다.')
+                return
+            }
+            const res = await ApiCommon.download(form.attachFileId, row.seq)
+            blob = res instanceof Blob ? res : res?.data
+        }
+        if (!(blob instanceof Blob) || !blob.size) {
+            vWarning('첨부파일을 다운로드할 수 없습니다.')
+            return
+        }
+        if (disposed) return
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = row.fileName || '첨부파일'
+        document.body.appendChild(a)
+        try {
+            a.click()
+        } finally {
+            a.remove()
+            setTimeout(() => URL.revokeObjectURL(url), 1000)
+        }
+    } catch (err) {
+        if (!disposed) handleApiError(err)
+    } finally {
+        downloadingKeys.value = downloadingKeys.value.filter(key => key !== row.key)
     }
 }
 
@@ -599,15 +759,26 @@ const saveInfo = async () => {
         const formData = new FormData()
 
         formData.append(
-            'data',
-            new Blob(
-                [JSON.stringify(form)],
-                { type: 'application/json' }
+                'data',
+                new Blob(
+                    [JSON.stringify({
+                        qcDefectDetail: {
+                            ...form,
+                            seq: 1
+                        },
+                        deleteFileSeqs: deleteFileSeqs.value
+                    })],
+                    { type: 'application/json' }
+                )
             )
-        )
 
         if (form.imageAction === 'SAVE' && imageFile.value) {
             formData.append('file', imageFile.value)
+        }
+
+        // 추가 첨부파일은 대표 사진(file)과 별도 multipart 필드(files)로 전송
+        for (const row of newAttachFiles.value) {
+            formData.append('files', row.file)
         }
 
         // TODO : 저장 API 연결
@@ -696,7 +867,14 @@ onMounted(async () => {
             await nextTick()
             form.resolveDate = mst.resolveDate ?? null
             setFrequency(res.defectCount)
-            await getOriginalImage(data.qcDefectId, res.file)
+            // fileList가 제공되면 대표 사진이 실제로 있을 때만 다운로드
+            // 기존 단일 사진 응답(fileList 미제공)도 동일하게 조회
+            const hasFileList = Array.isArray(res.fileList)
+            setAttachFiles(hasFileList ? res.fileList : [])
+            form.seq = 1
+            if (!hasFileList || res.fileList.some(file => Number(file.seq) === 1)) {
+                await getOriginalImage()
+            }
         } else {
             form.occurDate = todayKST()
             form.resolveDate = todayKST()
@@ -882,6 +1060,85 @@ const closeDialog = () =>{
     justify-content: center;
     gap: 8px;
     margin-top: 12px;
+}
+
+/* 추가 첨부파일 */
+.attachment-area {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--p-content-border-color);
+}
+
+.attachment-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.attachment-title {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.attachment-empty {
+    padding: 10px 8px;
+    border: 1px dashed var(--p-content-border-color);
+    border-radius: 6px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--p-text-muted-color);
+}
+
+.attachment-list {
+    max-height: 120px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    border: 1px solid var(--p-content-border-color);
+    border-radius: 6px;
+}
+
+.attachment-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 8px;
+    min-width: 0;
+}
+
+.attachment-row + .attachment-row {
+    border-top: 1px solid var(--p-content-border-color);
+}
+
+.attachment-icon {
+    flex-shrink: 0;
+    color: var(--p-text-muted-color);
+}
+
+.attachment-file-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.attachment-name {
+    font-size: 12px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.attachment-deleted {
+    text-decoration: line-through;
+    color: var(--p-text-muted-color);
+}
+
+.attachment-file-status {
+    font-size: 11px;
+    color: var(--p-text-muted-color);
 }
 
 /* 불량 빈도수 */

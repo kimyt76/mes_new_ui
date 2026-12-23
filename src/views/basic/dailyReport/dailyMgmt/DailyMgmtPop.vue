@@ -7,14 +7,14 @@
             v-model="form.dailyDate"
             dateFormat="yy-mm-dd"
             :manualInput="false"
+            showIcon
             inputId="dailyDate"
-            disabled
           />
           <label for="dailyDate">기준일자</label>
         </FloatLabel>
       </div>
       <div class="toolbar-right">
-        <Button label="조회" icon="pi pi-search" severity="secondary" @click="srhInfo" />
+        <!-- <Button label="조회" icon="pi pi-search" severity="secondary" @click="srhInfo" /> -->
         <Button label="저장" icon="pi pi-save"  :disabled="writeYn !== 'Y'" @click="saveGuard(saveInfo)" />
         <!-- <Button label="인쇄" icon="pi pi-print" severity="secondary" @click="printPage" /> -->
         <Button label="엑셀" icon="pi pi-file-excel" severity="success" @click="downloadDailyMgmt"/>
@@ -42,7 +42,7 @@
     <section class="report-section">
       <div class="section-title">1. 원료 당일 재고 현황</div>
       <div class="table-wrapper">
-        <table class="report-table stock-table"  @keydown="handleTableKeydown">
+        <table class="report-table stock-table"  @keydown.capture="handleReportKeydown" @keydown="handleTableKeydown">
           <colgroup>
             <col style="width: 12%" />
             <col style="width: 11%" />
@@ -104,7 +104,7 @@
     <section class="report-section">
       <div class="section-title">2. 부자재 당일 재고 현황</div>
       <div class="table-wrapper">
-        <table class="report-table stock-table" @keydown="handleTableKeydown">
+        <table class="report-table stock-table" @keydown.capture="handleReportKeydown" @keydown="handleTableKeydown">
           <colgroup>
             <col style="width: 12%" />
             <col style="width: 11%" />
@@ -167,7 +167,7 @@
     <section class="report-section">
       <div class="section-title">3. 완제품 당일 재고 현황</div>
       <div class="table-wrapper">
-        <table class="report-table stock-table" @keydown="handleTableKeydown">
+        <table class="report-table stock-table" @keydown.capture="handleReportKeydown" @keydown="handleTableKeydown">
           <colgroup>
             <col style="width: 12%" />
             <col style="width: 11%" />
@@ -231,7 +231,7 @@
       <div class="section-title">4. 당일 인건비 현황(정규직, 일용직)</div>
 
       <div class="table-wrapper">
-        <table class="report-table labor-table" @keydown="handleTableKeydown">
+        <table class="report-table labor-table" @keydown.capture="handleReportKeydown" @keydown="handleTableKeydown">
           <colgroup>
             <col style="width: 25%" />
             <col style="width: 9%" />
@@ -398,7 +398,7 @@
     <section class="report-section">
       <div class="section-title">5. 당일 경비 현황</div>
       <div class="table-wrapper">
-        <table class="report-table expense-table">
+        <table class="report-table expense-table" @keydown.capture="handleReportKeydown" @keydown="handleTableKeydown">
           <colgroup>
             <col style="width: 15%" />
             <col style="width: 13%" />
@@ -492,7 +492,7 @@
     <section class="report-section">
       <div class="section-title">6. 생산금액</div>
       <div class="table-wrapper">
-        <table class="report-table production-table">
+        <table class="report-table production-table" @keydown.capture="handleReportKeydown" @keydown="handleTableKeydown">
           <colgroup>
             <col style="width: 17%" />
             <col style="width: 20%" />
@@ -643,13 +643,47 @@
 <script setup>
 import { ApiBase } from "@/api/apiBase";
 import { useAlertStore } from "@/stores/alert";
-import { isEmpty } from '@/util/common';
+import { addDay, todayKST } from '@/util/common';
 import { handleApiError } from "@/util/errorHandler";
 import { handleTableKeydown } from '@/util/tableKeyboard';
-import { computed, inject, onMounted, reactive, ref } from "vue";
+import { computed, inject, onMounted, reactive, ref, watch } from "vue";
 
-import { useMenuPermission } from '@/composable/useMenuPermission.js';
-const { writeYn, checkWrite } = useMenuPermission()
+// InputNumber의 기본 숫자 증감보다 먼저 방향키를 처리한다.
+const handleReportKeydown = (event) => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement)) return;
+  if (!['ArrowUp', 'ArrowDown'].includes(event.key)) {
+    return;
+  }
+
+  const table = event.currentTarget;
+  const row = input.closest('tr');
+  if (!row) return;
+
+  event.preventDefault();
+  event.stopPropagation();
+
+  const rows = Array.from(table.querySelectorAll('tbody tr'));
+  const rowIndex = rows.indexOf(row);
+  const direction = event.key === 'ArrowUp' ? -1 : 1;
+  const rect = input.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+
+  // 병합 셀 및 읽기 전용 셀을 고려하여 같은 위치의 입력칸으로 이동한다.
+  for (let i = rowIndex + direction; i >= 0 && i < rows.length; i += direction) {
+    const inputs = Array.from(rows[i].querySelectorAll('input:not([disabled]):not([readonly])'));
+    const next = inputs.find(el => {
+      const bounds = el.getBoundingClientRect();
+      return bounds.width > 0 && bounds.height > 0 && centerX >= bounds.left && centerX <= bounds.right;
+    });
+    if (next) {
+      next.focus();
+      next.select();
+      return;
+    }
+  }
+};
+
 const dialogRef = inject("dialogRef");
 const { vSuccess } = useAlertStore();
 const form = reactive({ dailyDate: new Date() });
@@ -825,6 +859,9 @@ const profitRate = computed(() => production.value.deliveryAmount ? normalProfit
 // 조회 결과는 Object.assign(dailyMgmt, initialDailyMgmt(), res.data...)로 매핑.
 const srhInfo = async () => {
   console.log("조회조건", { dailyDate: displayDailyDate.value });
+
+
+
 };
 
 const saveInfo = async () => {
@@ -833,31 +870,62 @@ const saveInfo = async () => {
     const params = { ...dailyMgmt };
     // 신규 저장 시 dailyId는 null이며 서버에서 생성/확정해야 합니다.
     await ApiBase.saveDailyMgmt(params);
-    console.log("저장 데이터", params);
+    //console.log("저장 데이터", params);
     vSuccess("저장되었습니다.");
   } catch (error) {
-    console.error("저장 중 오류 발생:", error);
+    //console.error("저장 중 오류 발생:", error);
     handleApiError(error);
   }
 };
+
 const printPage = () => window.print();
 const formatNumber = value => value == null ? "" : number(value).toLocaleString("ko-KR", { maximumFractionDigits: 6 });
 const formatPercent = value => `${number(value).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%`;
 
-onMounted( async () => {
-   dailyMgmt.dailyId = dialogRef?.value?.data?.dailyId ?? null
+const isInitialized = ref(false)
+const searchList = async (byDate = false) => {
+    if (isInitialized.value && loading.value) return
 
-   if (!isEmpty(dailyMgmt.dailyId)) {
-    const res = await ApiBase.getDailyMgmtInfo(dailyMgmt.dailyId);
+    loading.value = true
 
-    Object.assign(dailyMgmt,  res);
-   }else{
+    try {
+        await nextTick()
 
-   }
+        const params = {
+            ...form,
+            ...(byDate ? { dailyId: null, endYn: 'N' } : {})
+        }
 
-});
+        const res = await ApiBase.getDailyMgmtInfo(params)
 
+        if (res.dailyReportInfo) {
+            Object.assign(dailyMgmt,  res);
+        } else {
+            form.dailyId = null
+            form.endYn = 'N'
+            form.dailyDate = params.dailyDate || addDay(todayKST(), -1)
+        }
 
+    } catch (error) {
+        handleApiError(error)
+    } finally {
+        loading.value = false
+    }
+}
+
+onMounted(async () => {
+    form.dailyId = dialogRef?.value?.data?.dailyId ?? null
+
+    await searchList()
+    isInitialized.value = true
+})
+
+watch(() => form.dailyDate, (newVal, oldVal) => {
+    if (!isInitialized.value || loading.value) return
+    if (!newVal || newVal === oldVal) return
+
+    searchList(true)
+}, { flush: 'sync' })
 
 const downloadDailyMgmt = async () => {
     if (!dailyMgmt.dailyId) {
