@@ -132,7 +132,6 @@ const dialogRef = inject('dialogRef')
 const itemTypeCds = ref([])
 const testStates = ref([])
 const passStates = ref([])
-const selectedItem = ref([])
 const endYns = ref([
     {code: 'Y', codeNm: '종료'},
     {code: 'N', codeNm: '사용중'},
@@ -148,6 +147,7 @@ const form  = reactive({
     expiryDate: null,
     shelfLife: null,
     customerName: null,
+    customerCd: null,
     testState: null,
     passState: null,
     endYn: null,
@@ -166,7 +166,7 @@ const saveInfo = async () =>{
 
         const res = await ApiQc.updateItemTestNoInfo(params)
         vSuccess(res.message)
-
+        closeDialog()
     }catch(err){
         handleApiError(err)
     }
