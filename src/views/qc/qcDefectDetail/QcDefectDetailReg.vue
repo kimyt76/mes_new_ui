@@ -20,19 +20,6 @@
                     </FloatLabel>
 
                     <Button label="조회" icon="pi pi-search" severity="secondary" outlined style="width: 85px; justify-self: start;"  @click="searchTestNo" />
-<!--
-                    <FloatLabel variant="on" class="span-2">
-                        <IconField iconPosition="left">
-                            <InputText
-                                id="testNo"
-                                v-model="form.testNo"
-                                class="w-full"
-                                @keydown.enter="searchTestNo"
-                            />
-                            <InputIcon class="pi pi-search"  @click="searchTestNo"/>
-                        </IconField>
-                        <label for="testNo">시험번호</label>
-                    </FloatLabel> -->
                     <FloatLabel variant="on">
                         <DatePicker
                             id="occurDate"
@@ -49,7 +36,6 @@
                             id="customerName"
                             v-model="form.customerName"
                             class="w-full auto-field"
-                            readonly
                         />
                         <label for="customerName">업체명</label>
                     </FloatLabel>
@@ -62,7 +48,6 @@
                             optionValue="code"
                             class="w-full"
                             showClear
-                            readonly
                         />
                         <label for="itemTypeCd">품목구분</label>
                     </FloatLabel>
@@ -97,7 +82,6 @@
                             id="itemName"
                             v-model="form.itemName"
                             class="w-full auto-field"
-                            readonly
                         />
                         <label for="itemName">품목명</label>
                     </FloatLabel>
@@ -107,7 +91,6 @@
                             id="makeNo"
                             v-model="form.makeNo"
                             class="w-full auto-field"
-                            readonly
                         />
                         <label for="makeNo">제조번호</label>
                     </FloatLabel>
@@ -116,7 +99,6 @@
                             id="lotNo"
                             v-model="form.lotNo"
                             class="w-full auto-field"
-                            readonly
                         />
                         <label for="lotNo">LOT번호</label>
                     </FloatLabel>
@@ -128,9 +110,7 @@
             <!-- 중앙 : 불량 상세정보 -->
             <!-- ============================ -->
             <div class="defect-center">
-
                 <div class="field-grid">
-
                     <FloatLabel variant="on">
                         <InputText
                             id="discoverName"
@@ -139,7 +119,6 @@
                         />
                         <label for="discoverName">발견자</label>
                     </FloatLabel>
-
                     <FloatLabel variant="on">
                         <InputText
                             id="judgeName"
@@ -148,7 +127,6 @@
                         />
                         <label for="judgeName">판정자</label>
                     </FloatLabel>
-
                     <FloatLabel variant="on">
                         <DatePicker
                             id="resolveDate"
@@ -162,7 +140,7 @@
                     <FloatLabel variant="on">
                         <InputText
                             id="salesManagerId"
-                             v-model="form.salesManagerId"
+                            v-model="form.salesManagerId"
                             class="w-full"
                         />
                         <label for="salesManagerId">영업담당자</label>
@@ -305,6 +283,7 @@
                 <Button label="저장" icon="pi pi-save" severity="success" :loading="loading" :disabled="!initialized || initializing" @click="saveInfo" />
                 <Button label="일일품질이슈 (EXCEL)" icon="pi pi-file-excel" severity="success" outlined @click="downloadExcel('D')" />
                 <Button label="SCAR (EXCEL)" icon="pi pi-file-excel" severity="success" outlined @click="downloadExcel('S')" />
+                <Button label="삭제" severity="danger" outlined @click="deleteDefect" />
             </div>
             <Button label="닫기" icon="pi pi-times" severity="secondary" outlined @click="close" />
         </div>
@@ -316,7 +295,7 @@
 import { ApiCommon } from '@/api/apiCommon';
 import { ApiQc } from '@/api/apiQc';
 import { useAlertStore } from '@/stores/alert';
-import { todayKST } from '@/util/common';
+import { isEmpty, todayKST } from '@/util/common';
 import { handleApiError } from '@/util/errorHandler';
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 
@@ -398,7 +377,6 @@ const defectTypeCds = computed(() => {
     )
 })
 
-
 // ============================
 // 이미지 관리
 // ============================
@@ -457,6 +435,20 @@ const clearObjectUrl = () => {
         URL.revokeObjectURL(objectUrl)
         objectUrl = null
     }
+}
+
+const deleteDefect = async () =>{
+    if (isEmpty(form.qcDefectId)) {
+        vWarning('삭제할 불량내역이 없습니다.')
+        return
+    }
+
+    if(!confirm('정말 삭제하시겠습니까?')){
+        return;
+    }
+    const res = await ApiQc.deleteDefect(form.qcDefectId)
+    vSuccess('삭제되었습니다.')
+    closeDialog()
 }
 
 const removeImage = () => {
@@ -726,6 +718,10 @@ onBeforeUnmount(() => {
     originalObjectUrl = null
     clearObjectUrl()
 })
+
+const closeDialog = () =>{
+    dialogRef.value.close()
+}
 </script>
 
 <style scoped>
