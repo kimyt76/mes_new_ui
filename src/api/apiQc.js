@@ -342,6 +342,10 @@ export const ApiQc = {
         return await API_URL.post('/qcDefectDetail/saveQcDefectDetailInfo', params)
     },
 
+    deleteDefect: async(id) =>{
+        return await API_URL.get(`/qcDefectDetail/deleteDefect/${id}`)
+    },
+
     defectDetailDownloadExcel: async (param) => {
         try {
             const res = await API_URL.post('/qcDefectDetail/defectDetailDownloadExcel',param,
