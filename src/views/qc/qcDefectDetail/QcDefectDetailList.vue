@@ -62,13 +62,15 @@
 
 <div class="flex items-center justify-end gap-2 mb-2">
     <Button label="불량등록" class="p-button-contrast" @click="selectRowClick('')"></Button>
-    <Button label="일일품질이슈(Excel)" icon="pi pi-file-excel" severity="success" @click="downloadExcel('D')"></Button>
+    <Button label=" 보고서(Excel)" icon="pi pi-file-excel" severity="success" @click="downloadExcel"></Button>
 </div>
 
 <div>
     <DataTable
+        ref="dt"
         v-model:selection="selectItem"
         :value="qcDefectDetailList"
+        :loading="loading"
         dataKey="qcTestId"
         paginator :rows="20"
         :rowsPerPageOptions="[20,30,40]"
@@ -106,10 +108,12 @@ import DateRangePicker from '@/components/DateRangePicker.vue';
 import { useAlertStore } from '@/stores/alert';
 import { addMonth, isEmpty, minMonth, todayKST } from '@/util/common';
 import { handleApiError } from '@/util/errorHandler';
+import { exportToExcel } from '@/util/exportToExcel';
 import { useDialog } from 'primevue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import QcDefectDetailReg from './QcDefectDetailReg.vue';
 
+const dt = ref(null);
 const {vInfo, vWarning} = useAlertStore()
 const dialog = useDialog()
 const loading = ref(false);
@@ -207,39 +211,15 @@ onMounted(async () => {
 // ============================
 // 엑셀 다운로드
 // ============================
-const downloadExcel = async (type) => {
-    if(isEmpty(selectItem.value.qcDefectId)){
-        vWarning('불량내역 저장 후에 다운로드가 가능합니다.')
-        return
-    }
+const downloadExcel = () => {
+  const cols = dt.value?.columns ?? [];
+  if (!cols.length) {
+    console.warn("No Columns Found");
+    return;
+  }
 
-    // TODO : 일일품질이슈 엑셀 API 연결
-    try {
-        const params = {
-            qcDefectId: selectItem.value.qcDefectId,
-            type: type,
-        }
-
-        const data = await ApiQc.defectDetailDownloadExcel(params)
-
-        const blob = new Blob([data], {
-            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        })
-
-        const url = window.URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = type === 'D'? '일일품질이슈.xlsx': 'SCAR 시험일지.xlsx';
-        document.body.appendChild(a)
-        a.click()
-        document.body.removeChild(a)
-        window.URL.revokeObjectURL(url)
-    } catch(err) {
-        handleApiError(err)
-    }
+  exportToExcel(qcDefectDetailList.value, "불량 내역리스트", cols);
 }
-
-
 
 const resetSearch = () => {
     form.areaCd = ''
@@ -248,7 +228,8 @@ const resetSearch = () => {
     form.itemName = ''
     form.itemCd = ''
     form.testNo = ''
-    form.passState = ''
+    form.defectGb = ''
+    form.defectTypeCd = ''
 
     srhList()
 }
@@ -262,7 +243,6 @@ const items = ref([
     { label: '품질검사' },
     { label: '불량내역' },
 ]);
-
 
 </script>
 
