@@ -166,6 +166,11 @@
         <Column field="testNo"      header="시험번호"   :style="{ width: '110px', 'text-align': 'center' }" ></Column>
         <Column field="stockQty"    header="재고수량"   :style="{ width: '100px', textAlign:'right'}" :bodyStyle="{ padding: '1'}" >
             <template #body="slotProps">{{ Number(slotProps.data.stockQty).toLocaleString() }}</template>
+            <template #footer>
+                <div class="text-right font-bold w-full">
+                    {{ formatQty(totalStockQty) }}
+                </div>
+            </template>
         </Column>
         <Column field="qty" header="출고수량"   :style="{ width: '100px'}"  :bodyStyle="{ padding: '0'}">
             <template #body="slotProps">
@@ -181,6 +186,11 @@
                     :inputStyle="{ width: '100px', 'text-align': 'right' }"
                     @update:modelValue="() => onChangeRow(slotProps.data)"
                 />
+            </template>
+            <template #footer>
+                <div class="text-right font-bold text-blue-600 w-full">
+                    {{ formatQty(totalShipmentQty) }}
+                </div>
             </template>
         </Column>
         <Column field="pallet"          header="파렛트"       :style="{ width: '90px', textAlign:'right'}" :bodyStyle="{ padding: '0'}" >
@@ -244,7 +254,7 @@ import { formatDate, isEmpty, todayKST } from '@/util/common';
 import { handleApiError } from '@/util/errorHandler';
 import ItemListPop from '@/views/stock/realStock/ItemListPop.vue';
 import { useDialog } from 'primevue';
-import { inject, onMounted, reactive, ref, watch } from 'vue';
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue';
 import ClientListPop from '../client/ClientListPop.vue';
 import ShipmentItemListPop from './ShipmentItemListPop.vue';
 
@@ -288,6 +298,28 @@ const handleArrowKey = (event, rowIndex, field) => {
         target.select()
         target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }
+}
+
+// 재고수량 합계
+const totalStockQty = computed(() =>
+    shipmentItemList.value.reduce(
+        (sum, row) => sum + (Number(row.stockQty) || 0), 0
+    )
+)
+
+// 출고수량 합계
+const totalShipmentQty = computed(() =>
+    shipmentItemList.value.reduce(
+        (sum, row) => sum + (Number(row.qty) || 0), 0
+    )
+)
+
+// 수량 표시 형식
+const formatQty = (value) => {
+    return Number(value || 0).toLocaleString('ko-KR', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 6
+    })
 }
 
 const form = reactive({
