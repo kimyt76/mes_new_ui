@@ -152,14 +152,12 @@ const form = reactive({
 // 4. 작업시작
 // =====================================================
 const saveInfo = async () => {
-
     // 작업처 검증
     if (isEmpty(form.storageCd)) {
         return vWarning('작업처를 등록하세요');
     }
 
     try {
-        console.log('form.workProcId:', form.workProcId);
 
         // 기존 작업 데이터 건수 조회
         const params = {
@@ -168,9 +166,11 @@ const saveInfo = async () => {
         };
 
         const cntRes = await ApiProc.getProcStartCnt(params);
+        const cnt = Number(cntRes.data);
 
-        // 이미 시작된 작업인지 확인
-        if (cntRes.data > 0) {
+
+        // 이미 시작된 작업이면 차단
+        if (cnt > 0) {
             vWarning('이미 시작된 칭량 작업입니다.');
             return;
         }
